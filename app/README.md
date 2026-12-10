@@ -26,6 +26,17 @@ The focused cascade batches independent judgments, then resolves only uncertain 
 
 Worktrees can reuse an existing local environment file by exporting `ABER_ENV_FILE=/absolute/path/to/.env`. The server and eval runner read that file without copying or changing it; exported environment variables take precedence, and a missing explicitly selected file is an error. Never commit the file or print its keys. See [evaluation guidance](evals/README.md) for offline scripts and explicitly budgeted live comparisons.
 
+## Example data & local real DB
+
+On Maggie's laptop two data directories sit outside the repository:
+
+- `~/aber-example/` holds the example world (a copy of the seeded `app/data/`), for testing and demos:
+  `AGENT_MODE=fake ABER_DATA_DIR=~/aber-example PORT=3001 npm start`
+- `~/aber-data/` is the empty database for real entries (migrations create the owner row, nothing else):
+  `ABER_DATA_DIR=~/aber-data npm start`
+
+Run both from `app/` after `npm run build`. `ABER_DATA_DIR` can also be set in the root `.env`; use an absolute path there, because `.env` does not expand `~`. `app/data/` is the default only when it is unset.
+
 ## Check processing quality
 
 The approved processing rollout favors its lower cost despite slower completion. Regularly review a small sample rather than treating Jev confidence or fake eval passes as proof of accurate gists and filings:
