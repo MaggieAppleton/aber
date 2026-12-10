@@ -39,7 +39,7 @@ test.beforeEach(async () => {
   const { insert } = await import('../server/src/tools/core');
   db = createDatabase(':memory:'); migrate(db); tools = createTools(db); app = createApp(db, tools);
   const now = new Date().toISOString();
-  db.prepare("INSERT INTO people(id,name,created_at) VALUES('maggie','Maggie',?)").run(now);
+  db.prepare("INSERT OR IGNORE INTO people(id,name,created_at) VALUES('maggie','Maggie',?)").run(now);
   db.prepare("INSERT INTO agent_runs(id,job,provider,model,prompt_version,status,started_at) VALUES('fixture-run','fixture','fake','fake','fixture','done',?)").run(now);
   const ctx = { db, ownerId: 'maggie', actor: person, now, tool: 'fixture' };
   const theory = tools.call('writeTheory', { claim: 'Routine inference will become nearly free', tripwire: 'Comparable model prices rise for two consecutive quarters.', confidence: 4 }, person);
