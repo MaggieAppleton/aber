@@ -90,9 +90,9 @@
 
 /* ── Briefing in the main area: the full view's head and insets, items as 06 cards ── */
 .ap .tf-main .br { position: absolute; inset: 0; height: auto; border-radius: 0; box-shadow: none; background: var(--surface); }
-.ap .tf-main .br-col { max-width: calc(var(--main-max) + var(--main-inset-inline) * 2); margin: 0; padding: var(--main-inset-block) var(--main-inset-inline) 120px; gap: var(--gap-item); }
+.ap .tf-main .br-col { max-width: calc(var(--main-max) + var(--main-inset-inline) * 2); margin: 0; padding: var(--main-inset-block) var(--main-inset-inline) 120px calc(var(--main-inset-inline) + var(--hang)); gap: var(--gap-item); }
 .ap .tf-main .br-head { display: grid; grid-template-columns: var(--tile-title) minmax(0, 1fr); column-gap: var(--gap-tile-title); align-items: start; min-height: 0;
-  margin-left: calc(var(--hang) - var(--tile-title) - var(--gap-tile-title)); }
+  margin-left: calc((var(--tile-title) + var(--gap-tile-title)) * -1); }
 .ap .tf-main .br-head > .ab-tile { margin-top: calc((var(--fs-title) * var(--lh-head) - var(--tile-title)) / 2); }
 .ap .tf-main .br-head .br-title-text { margin: 0; white-space: normal; font: var(--w-strong) var(--fs-title)/var(--lh-head) var(--font); letter-spacing: -0.01em; color: var(--ink); }
 .ap .tf-main .br-head .br-left { grid-column: 2; margin: 0; font-size: var(--fs-label); color: var(--ink-2); min-height: var(--control); display: flex; align-items: center; }
@@ -146,7 +146,7 @@
 @media (prefers-reduced-motion: reduce) { .ap.tf[data-narrow] .tf-main { animation: none; } }
 .ap.tf[data-narrow] .pn-doc.ab-full { padding: var(--gap-group) 20px 48px calc(20px + var(--hang)); }
 .ap.tf[data-narrow] .ab-head { margin-left: calc(var(--hang) - var(--tile-title) - var(--gap-tile-title)); }
-.ap.tf[data-narrow] .br-col { padding: var(--gap-group) 20px 48px calc(20px + var(--hang)); }
+.ap.tf[data-narrow] .br-col { padding: var(--gap-group) 20px 48px calc(20px + var(--tile-title) + var(--gap-tile-title)); }
 .ap.tf[data-narrow] .tf-scrollist { padding-bottom: var(--gap-group); }
 /* The tabs sit above the Dump or ask pill, which keeps its own place at the bottom */
 .tf-tabs { grid-row: 2; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; padding: 4px 4px calc(64px + env(safe-area-inset-bottom)) 4px; background: var(--ground-2); box-shadow: inset 0 0.5px 0 var(--hairline); }

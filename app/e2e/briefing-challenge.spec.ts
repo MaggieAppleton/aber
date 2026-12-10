@@ -218,3 +218,25 @@ test('Undo recovers after reloading a different view', async ({ page }) => {
   await expect.poll(confidence).toBe(4);
   expect(stored(ids.first).status).toBe('pending');
 });
+
+const leftEdges = (page: import('@playwright/test').Page, extra: string[]) => page.evaluate(selectors => {
+  const left = (selector: string) => {
+    const element = document.querySelector(selector) as HTMLElement | null;
+    if (!element) throw new Error(`missing ${selector}`);
+    return element.getBoundingClientRect().left;
+  };
+  return [left('.br-title-text'), left('.br-left'), left('.br-flow > .ap-num'), ...selectors.map(left)];
+}, extra);
+
+test('Briefing body content shares the title left edge with and without items', async ({ page }) => {
+  await page.goto('/?view=default&type=briefing');
+  await expect(card(page, ids.first)).toBeVisible();
+  const withItems = await leftEdges(page, ['.br-group-name']);
+  for (const x of withItems) expect(Math.abs(x - withItems[0])).toBeLessThanOrEqual(1);
+
+  db.prepare('DELETE FROM suggestions').run();
+  await page.goto('/?view=default&type=briefing');
+  await expect(page.getByText('All caught up.')).toBeVisible();
+  const empty = await leftEdges(page, ['p.ap-muted']);
+  for (const x of empty) expect(Math.abs(x - empty[0])).toBeLessThanOrEqual(1);
+});
