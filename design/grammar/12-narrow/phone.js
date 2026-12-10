@@ -82,7 +82,7 @@
   // A full view: 06's, with its top bar taken over by the phone's bar (Back, and its verbs behind ⋯)
   const fullHTML = (s, id) => full(obj(s, id), { back: "" }).replace(/<div class="ob-top">[\s\S]*?<\/div>(\s*<header)/, "$1");
 
-  /* ═══ Views on a phone (choice 3) ═══ */
+  /* ═══ Views on a phone (the option's views; decided: none on a phone) ═══ */
   const SPOTS = { coi: [250, 230], mem: [610, 250], rev: [230, 560], fund: [600, 590], ps: [420, 820], aid: [760, 860], local: [80, 820], nai: [860, 420], obs: [420, 410], evals: [120, 380] };
   const atlasHTML = s => {
     const a = s.atlas ||= { x: -120, y: -90, k: 0.62 };

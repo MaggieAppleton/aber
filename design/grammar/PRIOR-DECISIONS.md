@@ -438,4 +438,6 @@ Compiled 4 Nov 2026 from everything on this branch before the grammar jigs. Read
 
 5 Nov 2026 (Maggie, 14): menu items 32; picker rows show the type tile; the current item shows a check on the right and its glyph fills with the label at 500.
 
-5 Nov 2026 (12, PROPOSED, jig `12-narrow/`): narrow screens. Below 744 a tab bar (Briefing first, five items with More), list roots, full views pushed from the right with the title tile above the title on the 16 gutter, peeks and panes as bottom sheets with detents, the pill above the tab bar, the chat as a full-height sheet on the keyboard, 44 targets, long-press for hover-only things. Open: which items get a tab; body size on touch; whether Columns, Atlas and Timeline exist on a phone.
+5 Nov 2026 (12, jig `12-narrow/`): narrow screens. Below 744 a tab bar (Briefing first, five items with More), list roots, full views pushed from the right with the title tile above the title on the 16 gutter, peeks and panes as bottom sheets with detents, the pill above the tab bar, the chat as a full-height sheet on the keyboard, 44 targets, long-press for hover-only things. Open: which items get a tab; body size on touch; whether Columns, Atlas and Timeline exist on a phone.
+
+10 Dec 2026 (Maggie, 12): tabs are Briefing, Theories, Signals and Dumps, with More for Themes and Prototypes; body text on touch is the touch scale 12 / 13 / 16 / 24; Columns, Atlas and Timeline do not exist on a phone, from 744 up only.

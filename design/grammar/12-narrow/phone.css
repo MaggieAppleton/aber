@@ -238,7 +238,7 @@
 .ph-touch.hold { animation-duration: 900ms; }
 @keyframes ph-touch { 0% { scale: 0.6; opacity: 0; } 25% { scale: 1; opacity: 1; } 100% { scale: 1.3; opacity: 0; } }
 
-/* ── Views on a phone (choice 3): Atlas pans and pinches; Columns pages a column at a time; Timeline scrolls sideways. A pane is a bottom sheet. ── */
+/* ── Views on a phone (decided: none on a phone, from 744 up only): Atlas pans and pinches; Columns pages a column at a time; Timeline scrolls sideways. A pane is a bottom sheet. ── */
 .ph-canvas { position: relative; overflow: hidden; touch-action: none; background: var(--ground); }
 .ph-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .ph-disc { position: absolute; border-radius: 50%; background: oklch(var(--shade) / 4%); box-shadow: inset 0 0 0 0.5px var(--hairline-strong); }
