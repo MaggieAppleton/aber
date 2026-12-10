@@ -12,10 +12,12 @@ import { selectSignalPage } from '../tools/signals-page.js';
 import { captureHandler, type ToolRegistry } from './capture.js';
 import { fetchArticle } from '../agents/fetch-article.js';
 import { mediaUploadHandler } from './uploads.js';
+import { installAuth, type AuthOptions } from './auth.js';
+import type { AuthConfig } from '../security-config.js';
 import { isAllowedRequest, isAllowedOrigin } from './local-request.js';
 import { mcpHandler } from './mcp.js';
 
-type Options = { dataDir?: string; allowedHosts?: readonly string[]; chat?: (body: unknown) => Promise<Response> | Response };
+type Options = { dataDir?: string; allowedHosts?: readonly string[]; auth?: AuthConfig | null; authOptions?: AuthOptions; chat?: (body: unknown) => Promise<Response> | Response };
 export function createApp(db: Database.Database, tools: ToolRegistry, options: Options = {}) {
   const app = new Hono();
   const dataDir = options.dataDir || config.dataDir;
@@ -31,6 +33,8 @@ export function createApp(db: Database.Database, tools: ToolRegistry, options: O
     }
     await next();
   });
+  const auth = options.auth === undefined ? config.auth : options.auth;
+  if (auth) installAuth(app, auth, options.authOptions);
   app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024, onError: c => c.json({ error: 'Request too large' }, 413) }));
   app.all('/mcp', mcpHandler(db, tools));
   app.use('/api/*', bodyLimit({ maxSize: config.maxCaptureBytes, onError: c => c.json({ error: 'A dump can be up to 250 MB' }, 413) }));
