@@ -12,22 +12,22 @@ import { selectSignalPage } from '../tools/signals-page.js';
 import { captureHandler, type ToolRegistry } from './capture.js';
 import { fetchArticle } from '../agents/fetch-article.js';
 import { mediaUploadHandler } from './uploads.js';
-import { isLocalRequest } from './local-request.js';
+import { isAllowedRequest, isAllowedOrigin } from './local-request.js';
 import { mcpHandler } from './mcp.js';
 
-type Options = { dataDir?: string; chat?: (body: unknown) => Promise<Response> | Response };
+type Options = { dataDir?: string; allowedHosts?: readonly string[]; chat?: (body: unknown) => Promise<Response> | Response };
 export function createApp(db: Database.Database, tools: ToolRegistry, options: Options = {}) {
   const app = new Hono();
   const dataDir = options.dataDir || config.dataDir;
+  const allowedHosts = options.allowedHosts ?? config.allowedHosts;
   app.use('*', async (c, next) => {
     c.header('X-Content-Type-Options', 'nosniff');
     c.header('Referrer-Policy', 'same-origin');
-    if (!isLocalRequest(c.req.raw)) return c.json({ error: 'Requests must use the local app hostname' }, 403);
+    if (!isAllowedRequest(c.req.raw, allowedHosts)) return c.json({ error: 'Requests must use an allowed app hostname' }, 403);
     const origin = c.req.header('origin');
     if (origin && !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
-      let allowed = false;
-      try { const url = new URL(origin); allowed = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) && ['http:', 'https:'].includes(url.protocol); } catch {}
-      if (!allowed) return c.json({ error: 'Requests must come from the local app' }, 403);
+      const allowed = isAllowedOrigin(origin, allowedHosts);
+      if (!allowed) return c.json({ error: 'Requests must come from the app' }, 403);
     }
     await next();
   });

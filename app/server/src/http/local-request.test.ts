@@ -53,3 +53,30 @@ it('applies the Host guard to every method and preserves the write Origin guard'
   capture.headers.Origin = 'http://127.0.0.1:5174';
   expect((await app.request('http://localhost/api/dumps', capture)).status).toBe(201);
 });
+
+const tailnetHost = 'aber.tail1234.ts.net';
+it('allows an exact configured host over https and its https Origin, case-insensitively', async () => {
+  const guarded = createApp(db, createTools(db), { allowedHosts: [tailnetHost] });
+  for (const host of [tailnetHost, tailnetHost.toUpperCase()]) {
+    expect((await guarded.request(`https://${host}/healthz`, { headers: { Host: host } })).status, host).toBe(200);
+  }
+  const capture = (origin: string) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ text: 'Allowed' }) });
+  expect((await guarded.request(`https://${tailnetHost}/api/dumps`, capture(`https://${tailnetHost}`))).status).toBe(201);
+  expect((await guarded.request(`https://${tailnetHost}/api/dumps`, capture('http://127.0.0.1:5174'))).status).toBe(201);
+  for (const origin of [`http://${tailnetHost}`, `https://${tailnetHost}:8443`, `https://${tailnetHost}.evil.com`, 'https://evil.com', 'null']) {
+    expect((await guarded.request(`https://${tailnetHost}/api/dumps`, capture(origin))).status, origin).toBe(403);
+  }
+});
+
+it('rejects lookalike hosts, ports on allowed hosts and forwarded headers', async () => {
+  const guarded = createApp(db, createTools(db), { allowedHosts: [tailnetHost] });
+  for (const host of [`${tailnetHost}.evil.com`, 'aber.tail9999.ts.net', `evil.com.${tailnetHost}`, `x${tailnetHost}`, `${tailnetHost}:3000`, `${tailnetHost}.`, 'tail1234.ts.net', 'ts.net']) {
+    expect((await guarded.request(`https://${host}/healthz`, { headers: { Host: host } })).status, host).toBe(403);
+  }
+  expect((await guarded.request(`https://${tailnetHost}/healthz`, { headers: { Host: `${tailnetHost}@evil.com` } })).status).toBe(403);
+  const mismatch = await guarded.request(`https://${tailnetHost}/healthz`, { headers: { Host: 'evil.com' } });
+  expect(mismatch.status).toBe(403);
+  const forwarded = await guarded.request('http://evil.com/healthz', { headers: { Host: 'evil.com', 'X-Forwarded-Host': tailnetHost, Forwarded: `host=${tailnetHost}` } });
+  expect(forwarded.status).toBe(403);
+  expect((await app.request(`https://${tailnetHost}/healthz`, { headers: { Host: tailnetHost } })).status).toBe(403);
+});
