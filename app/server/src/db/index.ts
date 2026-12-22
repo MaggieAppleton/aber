@@ -15,7 +15,7 @@ export function createDatabase(path = ':memory:'): Database {
 
 export function migrate(db: Database): void {
   db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL) STRICT');
-  const directory = fileURLToPath(new URL('./migrations/', import.meta.url));
+  const directory = fileURLToPath(new URL('./migrations/', import.meta.url) as Parameters<typeof fileURLToPath>[0]);
   for (const file of readdirSync(directory).filter(f => f.endsWith('.sql')).sort()) {
     if (db.prepare('SELECT 1 FROM schema_migrations WHERE id=?').get(file)) continue;
     db.transaction(() => {

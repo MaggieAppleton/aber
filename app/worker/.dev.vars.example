@@ -1,0 +1,8 @@
+# Copy to .dev.vars for `npm run worker:dev`. Made-up values only; never put real secrets in this file.
+HOST=127.0.0.1
+ABER_INSECURE_COOKIES=1
+ABER_ALLOWED_HOSTS=aber.example.test
+ABER_SESSION_SECRET=local-session-secret-0000000000000001
+ABER_LOGIN_TOKEN=local-login-token-000000000000000002
+ABER_CAPTURE_TOKEN=local-capture-token-0000000000000003
+ABER_MCP_TOKEN=local-mcp-token-000000000000000000004

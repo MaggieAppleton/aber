@@ -7,10 +7,12 @@ import type { AuthConfig } from '../security-config.js';
 
 export const SESSION_COOKIE = 'aber_session';
 const SESSION_SECONDS = 400 * 24 * 60 * 60;
-const MAX_FAILURES = 10;
-const FAILURE_WINDOW_MS = 60_000;
+export const MAX_FAILURES = 10;
+export const FAILURE_WINDOW_MS = 60_000;
 
-export type AuthOptions = { failureDelayMs?: number; now?: () => number };
+// Where failed logins are counted. The Node server keeps them in memory; the Worker keeps them in its Durable Object.
+export type FailureLimiter = { limited: () => boolean | Promise<boolean>; record: () => void | Promise<void> };
+export type AuthOptions = { failureDelayMs?: number; now?: () => number; failures?: FailureLimiter };
 
 function safeEqual(a: string, b: string): boolean {
   // Hash first so the comparison is constant-time regardless of length.
@@ -56,7 +58,11 @@ export function installAuth(app: Hono, auth: AuthConfig, options: AuthOptions = 
   const now = options.now ?? Date.now;
   const failureDelayMs = options.failureDelayMs ?? 400;
   let failures: number[] = [];
-  const limited = () => { failures = failures.filter(at => now() - at < FAILURE_WINDOW_MS); return failures.length >= MAX_FAILURES; };
+  const memory: FailureLimiter = {
+    limited: () => { failures = failures.filter(at => now() - at < FAILURE_WINDOW_MS); return failures.length >= MAX_FAILURES; },
+    record: () => { failures.push(now()); },
+  };
+  const limiter = options.failures ?? memory;
   const hasSession = (value: string | undefined) => verifySession(auth.sessionSecret, value, Math.floor(now() / 1000));
 
   app.use('*', async (c, next) => {
@@ -87,11 +93,11 @@ export function installAuth(app: Hono, auth: AuthConfig, options: AuthOptions = 
   });
 
   app.post('/api/session', bodyLimit({ maxSize: 4096, onError: c => c.json({ error: 'Request too large' }, 413) }), async c => {
-    if (limited()) return c.json({ error: 'Too many attempts. Wait a minute.' }, 429);
+    if (await limiter.limited()) return c.json({ error: 'Too many attempts. Wait a minute.' }, 429);
     let token: unknown;
     try { token = (await c.req.json())?.token; } catch { token = undefined; }
     if (typeof token !== 'string' || !safeEqual(token, auth.loginToken)) {
-      failures.push(now());
+      await limiter.record();
       await sleep(failureDelayMs);
       return c.json({ error: 'Invalid token' }, 401);
     }

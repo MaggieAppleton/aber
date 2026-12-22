@@ -39,3 +39,6 @@ coverage/
 /tmp/
 /temp/
 *.log
+app/worker/src/generated/
+app/worker/.wrangler/
+app/worker/.dev.vars

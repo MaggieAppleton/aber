@@ -16,6 +16,7 @@ import { installAuth, type AuthOptions } from './auth.js';
 import type { AuthConfig } from '../security-config.js';
 import { isAllowedRequest, isAllowedOrigin } from './local-request.js';
 import { mcpHandler } from './mcp.js';
+import { handleError } from './errors.js';
 
 type Options = { dataDir?: string; allowedHosts?: readonly string[]; auth?: AuthConfig | null; authOptions?: AuthOptions; chat?: (body: unknown) => Promise<Response> | Response };
 export function createApp(db: Database.Database, tools: ToolRegistry, options: Options = {}) {
@@ -137,14 +138,6 @@ export function createApp(db: Database.Database, tools: ToolRegistry, options: O
   app.get('/api/*', c => c.json({ error: 'Route not found' }, 404));
   app.use('/*', serveStatic({ root: resolve(appDir, 'web/dist') }));
   app.get('*', serveStatic({ root: resolve(appDir, 'web/dist'), path: 'index.html' }));
-  app.onError((error, c) => {
-    if (error instanceof z.ZodError) return c.json({ error: error.issues.map(issue => issue.message).join('; ') }, 400);
-    if (error instanceof SyntaxError) return c.json({ error: 'Invalid JSON' }, 400);
-    if (error.name === 'AuthorityError') return c.json({ error: error.message }, 403);
-    if (/not found|does not exist|unknown tool/i.test(error.message)) return c.json({ error: error.message }, 404);
-    if (/invalid|needs |required|cannot|must |already|missing|constraint|no such|expired|refus|tombstone/i.test(error.message)) return c.json({ error: error.message }, 400);
-    console.error('Request failed:', error.name, error.message);
-    return c.json({ error: 'Something went wrong. Try again.' }, 500);
-  });
+  app.onError(handleError);
   return app;
 }
