@@ -1,6 +1,6 @@
 /* How confidence in each held theory has moved: append-only, dated stances. The last stance matches data.ts. */
 
-export type Stance = { id: string; date: string; short: string; level: number; note: string; signal?: string; challenge?: boolean };
+export type Stance = { id: string; date: string; short: string; level: number; note: string; at?: string; signal?: string; challenge?: boolean };
 
 export const TODAY = new Date().toLocaleDateString("en-GB", {day:"numeric",month:"short",year:"numeric"});
 export const LEVELS = ["", "Doubtful", "Unsure", "Even", "Likely", "Sure"];
@@ -12,7 +12,7 @@ import { field, json, world } from "../data/live";
 export const HISTORY: Record<string, Stance[]> = new Proxy({}, { get: (_target, id: string) => {
   const theory = world.theories.find(t => t.id === id);
   const rows = json<any[]>(theory?.stances ?? theory?.stanceLog ?? theory?.log, []).length ? json<any[]>(theory?.stances ?? theory?.stanceLog ?? theory?.log, []) : (world.stances ?? []).filter((s: any) => field(s,"theoryId") === id);
-  return rows.map((s: any) => ({ id: s.id, date: s.date ?? new Date(s.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}), short: s.short ?? new Date(s.at).toLocaleDateString("en-GB",{month:"short",year:"2-digit"}), level: s.level ?? s.confidence, note: s.note ?? "", challenge: s.challenge ?? s.cause === "challenge_accepted" }));
+  return rows.map((s: any) => ({ id: s.id, date: s.date ?? new Date(s.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}), short: s.short ?? new Date(s.at).toLocaleDateString("en-GB",{month:"short",year:"2-digit"}), at: s.at, level: s.level ?? s.confidence, note: s.note ?? "", challenge: s.challenge ?? s.cause === "challenge_accepted" }));
 } });
 
 /** A theory's stances, plus a "Now" stance when the current confidence differs from the last one recorded. */
