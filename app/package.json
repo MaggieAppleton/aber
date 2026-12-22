@@ -21,6 +21,7 @@
     "seed:demo": "node --import tsx server/src/db/demo-seed-cli.ts",
     "export:public": "node --import tsx scripts/export-public.ts",
     "backup": "node --import tsx scripts/backup.ts",
+    "import:next-notes": "node --import tsx scripts/import-next-notes.ts",
     "review:processing": "node --import tsx scripts/processing-quality.ts",
     "smoke:providers": "node --import tsx server/src/agents/smoke.ts",
     "eval": "node --import tsx evals/run.ts",
