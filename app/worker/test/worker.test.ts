@@ -69,8 +69,10 @@ describe('/mcp', () => {
     expect(first.isError).toBeFalsy();
     const again = await call('aber_capture_dump', args);
     expect(JSON.parse(again.content[0].text).id).toBe(JSON.parse(first.content[0].text).id);
+    // The Worker does not run the privacy check yet, so the raw text stays private and unreadable here.
     const found = await call('aber_search', { query: 'otters' });
-    expect(JSON.parse(found.content[0].text)).toHaveLength(1);
+    expect(JSON.parse(found.content[0].text)).toHaveLength(0);
+    expect(first.content[0].text).not.toContain('otters');
   });
 });
 
