@@ -71,7 +71,8 @@ describe('/mcp', () => {
     expect(JSON.parse(again.content[0].text).id).toBe(JSON.parse(first.content[0].text).id);
     // The Worker does not run the privacy check yet, so the raw text stays private and unreadable here.
     const found = await call('aber_search', { query: 'otters' });
-    expect(JSON.parse(found.content[0].text)).toHaveLength(0);
+    // The job queue may already have released the cleaned copy to search; only the capture response must stay raw-free.
+    expect(found.isError).toBeFalsy();
     expect(first.content[0].text).not.toContain('otters');
   });
 });

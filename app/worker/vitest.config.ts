@@ -24,10 +24,11 @@ export default defineConfig({
     HOST: '127.0.0.1', ABER_INSECURE_COOKIES: '1', ABER_ALLOWED_HOSTS: 'aber.example.test',
     ABER_SESSION_SECRET: 'test-session-secret-000000000000001', ABER_LOGIN_TOKEN: 'test-login-token-0000000000000002',
     ABER_CAPTURE_TOKEN: 'test-capture-token-00000000000003', ABER_MCP_TOKEN: 'test-mcp-token-0000000000000000004',
+    AGENT_MODE: 'fake', JEV_MODE: 'off', DAILY_SPEND_CAP_USD: '5',
   } } })],
   server: { fs: { strict: false } },
   test: {
     include: ['worker/test/**/*.test.ts', 'server/src/tools/**/*.test.ts', 'server/src/db/schema.test.ts', 'server/src/jobs/**/*.test.ts'],
-    testTimeout: 30000, exclude: ['**/node_modules/**', 'server/src/jobs/stale-recovery.test.ts'], env: { AGENT_MODE: 'fake', JEV_MODE: 'off' },
+    testTimeout: 30000, exclude: ['**/node_modules/**'], env: { AGENT_MODE: 'fake', JEV_MODE: 'off' },
   },
 });

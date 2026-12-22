@@ -10,6 +10,7 @@ export interface WorkerOptions {
   pollMs?: number;
   now?: () => Date;
   maxJobs?: number;
+  staleAfterMs?: number;
   handler?: (job: Job) => Promise<void>;
   restoreMerge?: (db: AgentDatabase, id: string) => void;
 }
@@ -17,7 +18,7 @@ export interface WorkerOptions {
 export function recoverStaleJobs(db: AgentDatabase, options: WorkerOptions = {}): number {
   const now = (options.now ?? (() => new Date()))();
   const stale = db.prepare("SELECT * FROM jobs WHERE status='running' AND (locked_at IS NULL OR locked_at<?)")
-    .all(new Date(now.getTime() - 600_000).toISOString()) as Job[];
+    .all(new Date(now.getTime() - (options.staleAfterMs ?? 600_000)).toISOString()) as Job[];
   for (const job of stale) {
     try {
       clearFailedJobRuns(db, job.id, { now, restoreMerge: options.restoreMerge ?? restoreMergeForRecovery });
@@ -55,7 +56,8 @@ export async function processJobs(db: AgentDatabase, tools: ToolLayer, options: 
       const heartbeat = setInterval(() => {
         db.prepare("UPDATE jobs SET locked_at=? WHERE id=? AND status='running'").run(now().toISOString(), job.id);
       }, 30_000);
-      heartbeat.unref();
+      // Node timers have unref(); workerd's return a number.
+      (heartbeat as { unref?: () => void }).unref?.();
       try {
         clearFailedJobRuns(db, job.id, { now: now(), restoreMerge: options.restoreMerge ?? restoreMergeForRecovery });
         await (options.handler ? options.handler(job) : executeJob(db, tools, job, { now }));
@@ -96,7 +98,7 @@ export function startWorker(db: AgentDatabase, tools: ToolLayer, options: Worker
     active = processJobs(db, tools, options).catch(error => console.error('Aber worker:', error)).finally(() => { active = undefined; });
   };
   const timer = setInterval(tick, options.pollMs ?? 1000);
-  timer.unref();
+  (timer as { unref?: () => void }).unref?.();
   tick();
   return { wake: tick, stop: async () => { stopping = true; clearInterval(timer); await active; } };
 }

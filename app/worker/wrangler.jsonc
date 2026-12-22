@@ -1,7 +1,9 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "aber",
-  "main": "src/index.ts",
+  "main": "dist/worker.js",
+  // The bundle swaps the two Node-only modules (config, prompts) for Worker versions; see scripts/bundle.mjs.
+  "build": { "command": "node worker/scripts/bundle.mjs", "watch_dir": ["worker/src", "worker/shim", "server/src"] },
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": { "bindings": [{ "name": "ABER", "class_name": "AberDO" }] },

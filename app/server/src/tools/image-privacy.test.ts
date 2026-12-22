@@ -151,7 +151,7 @@ describe('what leaves the owner\'s login', () => {
   it('keeps the reason and categories out of every table but the owner-only one', async () => {
     const dump = capture({ text: '', media: [image()] });
     await run(dump.id, () => risky);
-    const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('private_originals','privacy_holds','image_checks')").all() as { name: string }[]).map(row => row.name);
+    const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND substr(name,1,4) <> '_cf_' AND name NOT IN ('private_originals','privacy_holds','image_checks')").all() as { name: string }[]).map(row => row.name);
     const surface = JSON.stringify(tables.map(name => db.prepare(`SELECT * FROM ${name}`).all()));
     expect(surface).not.toContain('Dana');
     expect(JSON.stringify(buildPublicWorld(db))).not.toContain('img1.png');

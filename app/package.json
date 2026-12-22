@@ -33,7 +33,7 @@
     "build:web": "vite build",
     "worker:dev": "npm run build:web && npm run worker:gen && wrangler dev -c worker/wrangler.jsonc --local --persist-to worker/.wrangler/state",
     "worker:typecheck": "npm run worker:gen && tsc -p worker/tsconfig.json",
-    "worker:test": "npm run worker:gen && vitest run -c worker/vitest.config.ts"
+    "worker:test": "npm run worker:gen && node worker/scripts/bundle.mjs && vitest run -c worker/vitest.config.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.94",

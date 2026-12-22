@@ -27,7 +27,7 @@ const dumpRow = (id: string) => db.prepare('SELECT text,privacy_state,status FRO
 
 /** Every readable table except the two owner-only ones. */
 function publicSurface(): string {
-  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('private_originals','privacy_holds')").all() as { name: string }[]).map(row => row.name);
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND substr(name,1,4) <> '_cf_' AND name NOT IN ('private_originals','privacy_holds')").all() as { name: string }[]).map(row => row.name);
   return JSON.stringify(tables.map(name => db.prepare(`SELECT * FROM ${name}`).all()));
 }
 

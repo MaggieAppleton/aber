@@ -42,3 +42,5 @@ coverage/
 app/worker/src/generated/
 app/worker/.wrangler/
 app/worker/.dev.vars
+app/worker/dist/
+app/worker/worker/

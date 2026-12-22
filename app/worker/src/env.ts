@@ -11,6 +11,13 @@ export interface Env {
   ABER_MCP_TOKEN?: string;
   ABER_ALLOWED_HOSTS?: string;
   ABER_INSECURE_COOKIES?: string;
+  // Model settings. Read by the shared agent code as process.env, which workerd fills from these.
+  AGENT_MODE?: string;
+  DAILY_SPEND_CAP_USD?: string;
+  OPENAI_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
+  TYPESAFE_API_KEY?: string;
+  JEV_MODE?: string;
 }
 
 export type WorkerConfig = { allowedHosts: string[]; auth: AuthConfig };

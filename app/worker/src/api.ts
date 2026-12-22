@@ -19,7 +19,7 @@ const captureInput = z.object({
  * The data routes, run inside the Durable Object next to the database. The front Worker has already checked
  * the host, origin and credentials, so nothing here authenticates. Same paths and shapes as the Node server.
  */
-export function createApi(db: Database, tools: ToolRegistry, hub: EventHub) {
+export function createApi(db: Database, tools: ToolRegistry, hub: EventHub, chat?: (body: unknown) => Promise<Response> | Response) {
   const app = new Hono();
   app.get('/api/dumps', c => c.json(listDumps(db, c.req.query('bin') === '1')));
   app.get('/api/dumps/:id', c => {
@@ -63,7 +63,10 @@ export function createApi(db: Database, tools: ToolRegistry, hub: EventHub) {
     if (!parsed.success) return c.json({ error: 'A valid URL is required' }, 400);
     return c.json({ title: new URL(parsed.data).hostname.replace(/^www\./, '') });
   });
-  app.post('/api/chat', c => c.json({ error: 'Chat is unavailable' }, 503));
+  app.post('/api/chat', async c => {
+    if (!chat) return c.json({ error: 'Chat is unavailable' }, 503);
+    return chat(await c.req.json());
+  });
   app.post('/api/media', c => c.json({ error: 'Files are not supported on this server yet' }, 501));
   app.get('/media/:id', c => c.json({ error: 'Media is not available on this server yet' }, 404));
   app.get('/api/events/stream', () => hub.stream());
