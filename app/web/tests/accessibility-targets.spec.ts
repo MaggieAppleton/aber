@@ -123,3 +123,22 @@ test("the log names a processing dump paused by the daily spend limit", async ({
   await expect(row.locator(".dl-working")).toHaveCount(0);
   await expect(row.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
 });
+
+test("theme filter is a square icon button with a count only when filtered", async ({ page }) => {
+  await page.goto("/?view=default&type=theory");
+  const filter = page.locator(".tf-filter").first();
+  const select = filter.locator("select");
+  await expect(filter).toBeVisible();
+  const box = await filter.boundingBox();
+  const ref = await page.locator(".tf-lhead .ap-iconbtn, .tf-search").first().boundingBox();
+  expect(box!.width).toBe(box!.height);
+  expect(box!.height).toBe(ref!.height);
+  expect(await filter.evaluate(n => [...n.childNodes].filter(c => c.nodeName !== "SELECT").map(c => c.textContent).join("").trim())).toBe("");
+  await expect(select).toHaveAccessibleName("Filter by theme");
+  await expect(filter.locator(".tf-filter-n")).toHaveCount(0);
+  await select.selectOption({ index: 1 });
+  await expect(filter.locator(".tf-filter-n")).toHaveText("1");
+  await expect(select).toHaveAccessibleName(/^Filter by theme: .+/);
+  await select.selectOption("");
+  await expect(filter.locator(".tf-filter-n")).toHaveCount(0);
+});

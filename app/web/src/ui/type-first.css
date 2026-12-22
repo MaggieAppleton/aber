@@ -37,9 +37,10 @@
 .tf-search input { all: unset; flex: 1; min-width: 0; font: var(--w-regular) var(--fs-body)/var(--lh-ui) var(--font); color: var(--ink); }
 .tf-search input::placeholder { color: var(--ink-2); }
 .tf-search input::-webkit-search-cancel-button { display: none; }
-.tf-filter { flex: none; width: 112px; padding-right: 4px; }
+.tf-filter { position: relative; flex: none; justify-content: center; width: var(--control); padding: 0; cursor: pointer; }
 .tf-filter[data-on] { color: var(--ink); }
-.tf-filter select { all: unset; flex: 1; min-width: 0; font: var(--w-medium) var(--fs-label)/var(--lh-ui) var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.tf-filter select { all: unset; position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.tf-filter-n { position: absolute; top: -3px; right: -3px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: var(--ink); color: var(--ground); font: var(--w-medium) var(--fs-label)/14px var(--font); text-align: center; pointer-events: none; }
 .tf-filter:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .tf-scrollist { flex: 1; min-height: 0; overflow: hidden auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--gap-group); padding: var(--gap-item) var(--inset-nav-inline) 80px; }
 .tf-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }

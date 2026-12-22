@@ -254,8 +254,8 @@ function ItemList({ type, groups, current, q, setQ, themeFilter, setThemeFilter,
     {searchable && <div className="tf-tools">
       <label className="tf-search"><Icon name="search" size={14} /><input type="search" value={q} placeholder={`Find a ${type}`} aria-label={`Find a ${type}`}
         onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Escape" && q) { e.preventDefault(); e.stopPropagation(); setQ(""); } }} /></label>
-      {filterable && <label className="tf-filter" data-on={themeFilter ? "" : undefined}><Icon name="funnel" size={14} />
-        <select value={themeFilter} onChange={e => setThemeFilter(e.target.value)} aria-label="Filter by theme">
+      {filterable && <label className="tf-filter" data-on={themeFilter ? "" : undefined}><Icon name="funnel" size={14} />{themeFilter && <span className="tf-filter-n ap-num" aria-hidden="true">1</span>}
+        <select value={themeFilter} onChange={e => setThemeFilter(e.target.value)} aria-label={themeFilter ? `Filter by theme: ${THEMES.find(x => x.id === themeFilter)?.name ?? themeFilter}` : "Filter by theme"}>
           <option value="">All themes</option>{THEMES.filter(x => rowFor("theme", x.id)?.status !== "draft").map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select></label>}
     </div>}
