@@ -11,11 +11,23 @@ import { runMediaProcess } from './media-process.js';
 // Conservative below the provider's 25 MB upload boundary, including multipart framing.
 export const MAX_TRANSCRIBE_BYTES = 24_000_000;
 
-async function duration(path: string, signal?: AbortSignal): Promise<number> {
+const MAX_AUDIO_SECONDS = 86_400;
+
+/**
+ * Browser recordings (MediaRecorder WebM, and fragmented MP4 from Safari) can have no duration in the
+ * header, so ffprobe reports none. Then the length is measured by reading the packets, without decoding.
+ */
+export async function audioDuration(path: string, signal?: AbortSignal): Promise<number> {
   const { stdout } = await runMediaProcess('ffprobe', path, 'audio', ['-select_streams', 'a:0', '-show_entries', 'stream=codec_type:format=duration', '-of', 'json'], { signal, maxOutputBytes: 100_000 });
   const metadata = JSON.parse(stdout.toString());
-  const seconds = Number(metadata.format?.duration);
-  if (metadata.streams?.[0]?.codec_type !== 'audio' || !Number.isFinite(seconds) || seconds <= 0 || seconds > 86_400) throw new Error('Audio must contain an audio stream with a duration of at most 24 hours');
+  if (metadata.streams?.[0]?.codec_type !== 'audio') throw new Error('Audio must contain an audio stream');
+  let seconds = Number(metadata.format?.duration);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    const scan = await runMediaProcess('ffmpeg', path, 'audio', ['-map', '0:a:0', '-c', 'copy', '-progress', 'pipe:1', '-f', 'null', '-'], { signal, timeoutMs: 120_000, maxOutputBytes: 2_000_000 });
+    const times = [...scan.stdout.toString().matchAll(/^out_time_us=(\d+)$/gm)].map(match => Number(match[1]) / 1e6);
+    seconds = times.length ? Math.max(...times) : 0;
+  }
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > MAX_AUDIO_SECONDS) throw new Error('Audio must contain an audio stream with a duration of at most 24 hours');
   return seconds;
 }
 
@@ -43,7 +55,7 @@ export async function transcribeFile(db: AgentDatabase, path: string, ctx: RunCo
     }
     const size = (await stat(path)).size;
     let seconds: number;
-    try { seconds = await duration(path, ctx.signal); }
+    try { seconds = await audioDuration(path, ctx.signal); }
     catch (error) { throw new Error(`Could not prepare audio: ${error instanceof Error ? error.message : error}`); }
     let directory: string | undefined;
     const files: string[] = [];

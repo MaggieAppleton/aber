@@ -1,5 +1,6 @@
 import { describe, it, beforeEach, afterEach, expect } from 'vitest';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { createDatabase, migrate, type Database } from '../db/index.js';
@@ -48,6 +49,24 @@ describe('capture HTTP boundary', () => {
     expect(partial.status).toBe(206);
     expect(partial.headers.get('Content-Range')).toBe('bytes 1-2/4');
     expect(new Uint8Array(await partial.arrayBuffer())).toEqual(new Uint8Array([2, 3]));
+  });
+
+  it('shows a HEIC upload as a JPEG in browsers while keeping the original bytes', async () => {
+    const original = await readFile(fileURLToPath(new URL('../agents/fixtures/tiled-rotated.heic', import.meta.url)));
+    const form = new FormData();
+    // Some browsers send no type for HEIC.
+    form.append('file', new File([original], 'IMG_0001.HEIC', { type: '' }));
+    const media = await (await app.request('/api/media', { method: 'POST', body: form })).json();
+    expect(media).toMatchObject({ mime: 'image/heic' });
+    const shown = await app.request(`/media/${media.id}`);
+    expect(shown.headers.get('Content-Type')).toBe('image/jpeg');
+    const jpeg = Buffer.from(await shown.arrayBuffer());
+    expect(jpeg.subarray(0, 2)).toEqual(Buffer.from([0xff, 0xd8]));
+    expect(Number(shown.headers.get('Content-Length'))).toBe(jpeg.length);
+    const kept = await app.request(`/media/${media.id}?original`);
+    expect(kept.headers.get('Content-Type')).toBe('image/heic');
+    expect(Buffer.from(await kept.arrayBuffer())).toEqual(original);
+    expect(await readFile(resolve(directory, 'media', media.path))).toEqual(original);
   });
 
   it('rejects empty dumps, malformed payloads and cross-site writes', async () => {

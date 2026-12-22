@@ -11,7 +11,7 @@ import { getWorld, getObject, getDump, listDumps } from '../tools/queries.js';
 import { selectSignalPage } from '../tools/signals-page.js';
 import { captureHandler, type ToolRegistry } from './capture.js';
 import { fetchArticle } from '../agents/fetch-article.js';
-import { mediaUploadHandler } from './uploads.js';
+import { mediaUploadHandler, needsDisplayCopy, ensureDisplayCopy } from './uploads.js';
 import { installAuth, type AuthOptions } from './auth.js';
 import type { AuthConfig } from '../security-config.js';
 import { isAllowedRequest, isAllowedOrigin } from './local-request.js';
@@ -99,15 +99,20 @@ export function createApp(db: Database.Database, tools: ToolRegistry, options: O
     const media = db.prepare('SELECT path,mime FROM media WHERE id=?').get(c.req.param('id')) as { path: string; mime: string } | undefined;
     if (!media) return c.json({ error: 'Media not found' }, 404);
     const root = resolve(dataDir, 'media');
-    const path = resolve(root, media.path);
+    let path = resolve(root, media.path);
     if (!path.startsWith(root + sep)) return c.json({ error: 'Invalid media path' }, 400);
+    let mime = media.mime;
+    if (needsDisplayCopy(mime) && c.req.query('original') === undefined) {
+      try { path = await ensureDisplayCopy(path); mime = 'image/jpeg'; }
+      catch (error) { console.error('Could not make a display copy:', error instanceof Error ? error.message : error); }
+    }
     try {
       const info = await stat(path);
-      c.header('Content-Type', media.mime);
+      c.header('Content-Type', mime);
       c.header('Cache-Control', 'private, max-age=31536000, immutable');
       c.header('Accept-Ranges', 'bytes');
       c.header('Content-Length', String(info.size));
-      const inline = /^image\/(png|jpeg|webp|gif|heic|avif)$/.test(media.mime) || media.mime.startsWith('audio/');
+      const inline = /^image\/(png|jpeg|webp|gif|heic|avif)$/.test(mime) || mime.startsWith('audio/');
       c.header('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename="${c.req.param('id')}"`);
       const bytes = await readFile(path);
       const range = c.req.header('range');

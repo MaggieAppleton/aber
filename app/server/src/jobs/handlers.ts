@@ -9,6 +9,7 @@ import { linkEvidence } from '../agents/jobs/link-evidence.js';
 import { checkTripwire } from '../agents/jobs/tripwire.js';
 import { readTool, type Row } from '../agents/jobs/context.js';
 import { transcribeFile } from '../agents/transcribe.js';
+import { displayCopyPath } from '../http/uploads.js';
 import { enqueue, type Job } from './queue.js';
 import { fanoutTripwireLookback, type TripwirePayload } from './tripwire-lookback.js';
 
@@ -29,7 +30,7 @@ export async function executeJob(db: AgentDatabase, tools: ToolLayer, job: Job, 
   const ctx: RunContext = { jobId: job.id, attempt: job.attempts, dumpId: payload.dumpId, now: options.now };
   if (job.kind === 'purge_bin') {
     const removed = purgeBin(db, (options.now?.() ?? new Date()).toISOString());
-    for (const path of removed.paths) await rm(mediaPath(path), { force: true });
+    for (const path of removed.paths) { await rm(mediaPath(path), { force: true }); await rm(mediaPath(displayCopyPath(path)), { force: true }); }
     return;
   }
   if (job.kind === 'transcribe') {

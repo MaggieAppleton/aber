@@ -14,6 +14,8 @@ export interface MediaProcessOptions {
 const MAX_INPUT_BYTES = 512 * 1024 * 1024;
 const MAX_OUTPUT_BYTES = 8_000_000;
 const MAX_TIMEOUT_MS = 120_000;
+// A 48 MP phone photo is a grid of ~190 tiles of 512 px (plus gain-map and thumbnail streams); other containers stay small.
+const MAX_STREAMS = { image: 512, audio: 16 } as const;
 
 /** Recognize only self-contained raster/audio containers; never ask FFmpeg to sniff text. */
 function inputFormat(header: Buffer, kind: MediaKind): string {
@@ -69,7 +71,7 @@ export async function runMediaProcess(tool: 'ffmpeg' | 'ffprobe', path: string, 
     const globalArgs = ['-hide_banner', '-loglevel', options.logLevel ?? 'error', '-max_alloc', '268435456', '-cpucount', '2'];
     if (tool === 'ffmpeg') globalArgs.push('-nostdin', '-timelimit', String(Math.ceil(timeoutMs / 1000)), '-filter_threads', '2', '-filter_complex_threads', '2');
     // Allow ordinary 48 MP phone photos while bounding decoded frames at 64 MP.
-    const inputArgs = ['-threads', '2', '-max_pixels', '64000000', '-max_samples', '1000000', '-probesize', '5000000', '-analyzeduration', '5000000', '-max_streams', '16', '-max_probe_packets', '2500', '-format_whitelist', format, '-protocol_whitelist', 'fd', '-f', format];
+    const inputArgs = ['-threads', '2', '-max_pixels', '64000000', '-max_samples', '1000000', '-probesize', '5000000', '-analyzeduration', '5000000', '-max_streams', String(MAX_STREAMS[kind]), '-max_probe_packets', '2500', '-format_whitelist', format, '-protocol_whitelist', 'fd', '-f', format];
     if (format === 'mov') inputArgs.push('-enable_drefs', '0', '-use_absolute_path', '0');
     inputArgs.push('-fd', '3', '-blocksize', '65536', '-i', 'fd:');
 
