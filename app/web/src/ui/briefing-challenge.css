@@ -5,7 +5,7 @@
 .ap .br-ch-signal > .ab-rel { max-width: none; width: calc(100% + 16px); margin-inline: -8px; padding-inline: 10px; padding-bottom: 2px; }
 .br-ch-subject .ab-nm, .br-ch-signal .ab-nm { -webkit-line-clamp: unset; }
 .br-ch-signal { margin-top: 1px; }
-.br-ch-tripwire { display: flex; align-items: flex-start; gap: var(--gap-tile); margin-top: 4px; }
+.br-ch-tripwire { display: flex; align-items: flex-start; gap: var(--gap-tile); margin: 4px 0 0 calc(var(--hang) * -1); }   /* icon in the gutter, words on the title edge */
 .br-ch-tripwire .ab-tile { color: var(--neg-dot); background: transparent; margin-top: 1px; }
 .br-ch-tripwire p { margin: 0; }
 .br-ch-proposal { margin-top: 6px; padding: 10px; border: 1px dashed var(--hairline-strong); border-radius: var(--r-box); }

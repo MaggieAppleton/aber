@@ -150,15 +150,18 @@
 .ap .pn-tile-inner.ab-obj > .pn-tile-body { -webkit-line-clamp: 3; display: -webkit-box; -webkit-box-orient: vertical; white-space: normal; font-size: var(--fs-body); color: var(--ink-2); }
 
 /* ═══ 06 rung 3: the full view in the docked pane ══════════════════════════════════════════════
-   Two left edges: the tile column (the content edge) and the text edge (tile + gap). Prose, labels, chip lists and cards start on
-   the tile column; rows hang their tile there. The 32 title tile hangs further out so the title starts on the text edge. */
+   Two left edges only. The icon edge is the 32 title tile's left, shared by the back arrow's glyph. The title edge (icon edge + 44)
+   is shared by everything else: counts row, divider, section labels, dates, prose, cards, chips, and the text of every row.
+   A row's small tile hangs in the gutter to the left of the title edge. */
 .ap .pn-doc.ab-full { gap: var(--gap-group); padding-top: 10px; }
 .ap .as-pane .pn-doc.ab-full { padding-inline: var(--inset-pane-inline); max-width: calc(760px + var(--inset-pane-inline) * 2); margin: 0; }
 .ap .pn-doc.ab-full > * { max-width: 720px; }
+.ap .pn-doc.ab-full > :not(.ab-top, .ab-head) { margin-left: var(--edge-title); }
+.ap .pn-doc.ab-full > .pn-body.pn-edit { margin-left: calc(var(--edge-title) - var(--inset-row)); }
 .ap .ab-top { display: flex; align-items: center; gap: var(--gap-item); min-height: var(--control); padding-right: 76px; }   /* clear of the pane's Full width and Close */
 .ap .ab-top > .ab-tools { margin-left: auto; display: flex; align-items: center; gap: 2px; }
 .ap .ab-head { display: grid; grid-template-columns: var(--tile-title) minmax(0, 1fr); column-gap: var(--gap-tile-title); align-items: start;
-  margin-left: calc(var(--hang) - var(--tile-title) - var(--gap-tile-title)); }
+  margin-left: 0; }
 .ap .ab-head > .ab-tile { margin-top: calc((var(--fs-title) * var(--lh-head) - var(--tile-title)) / 2); }
 .ap .ab-head > .ab-eyebrow { grid-column: 2; display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap-key); min-height: var(--chip-h); margin-bottom: var(--gap-item);
   font: var(--w-regular) var(--fs-label)/var(--lh-ui) var(--font); color: var(--ink-2); }
@@ -176,7 +179,7 @@
 /* Prose first: the body sits on the tile column, 13 / 1.55, at most 68ch */
 .ap .pn-doc.ab-full > .pn-body.pn-edit:empty::before { content: attr(data-placeholder); color: var(--ink-2); }
 /* The one sanctioned hairline inside an object, between its own words and its relations */
-.ap .ab-div { height: 0; margin: 0; border: 0; border-top: 0.5px solid var(--hairline-strong); max-width: 560px; width: 100%; }
+.ap .ab-div { height: 0; margin: 0; border: 0; border-top: 0.5px solid var(--hairline-strong); max-width: 560px; }
 /* Labelled sections, 16 apart; label on the tile column, then a bare count */
 .ap .ab-sec { display: grid; gap: var(--gap-tight); min-width: 0; }
 .ap .ab-sh { display: flex; align-items: center; gap: var(--gap-icon); min-height: var(--control); margin: 0; font: var(--w-strong) var(--fs-body)/var(--lh-ui) var(--font); color: var(--sechead-ink); }
@@ -185,20 +188,20 @@
 /* Relation rows: at most 560, their tile on the tile column (the hover layer bleeds 8 into the padding) */
 .ap .ab-rows { display: grid; gap: 0; min-width: 0; max-width: 560px; }
 .ap .ab-rows > .ab-block + :not(.ab-block), .ap .ab-rows > .ab-block + .ab-block { margin-top: var(--gap-tight); }
-.ap .ab-rel { width: calc(100% + var(--inset-row) * 2); margin: 0 calc(var(--inset-row) * -1); padding: calc((var(--row) - var(--line-ui)) / 2) var(--inset-row); border: 0; border-radius: var(--r-control); background: transparent; cursor: pointer;
+.ap .ab-rel { width: calc(100% + var(--inset-row) * 2 + var(--hang)); margin: 0 calc(var(--inset-row) * -1) 0 calc((var(--inset-row) + var(--hang)) * -1); padding: calc((var(--row) - var(--line-ui)) / 2) var(--inset-row); border: 0; border-radius: var(--r-control); background: transparent; cursor: pointer;
   transition: background-color var(--t-hover) var(--ease-out); }
 .ap .ab-rel:hover { background: var(--hover); }
 .ap .ab-rel[data-draft] > .ab-nm { color: var(--ink-2); }
 .ap .ab-rel:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 /* Evidence rows (accordion) take the same row anatomy */
-.ap .ab-full .pn-sig { margin: 0 calc(var(--inset-row) * -1); border-radius: var(--r-control); background: transparent; box-shadow: none; }
+.ap .ab-full .pn-sig { margin: 0 calc(var(--inset-row) * -1) 0 calc((var(--inset-row) + var(--hang)) * -1); border-radius: var(--r-control); background: transparent; box-shadow: none; }
 .ap .ab-full .pn-sig .pn-ev:has(> .ab-obj) { display: block; width: 100%; padding: calc((var(--row) - var(--line-ui)) / 2) var(--inset-row); border-radius: var(--r-control); text-align: left; }
 .ap .ab-full .pn-sig .pn-ev:has(> .ab-obj):hover { background: var(--hover); }
 .ap .ab-full .pn-sig[data-suggested] { outline: 1px dashed var(--hairline-strong); outline-offset: -1px; background: var(--draft-fill); }
 .ap .ab-full .pn-sig .pn-detail-inner { padding: 0 var(--inset-row) var(--inset-row) calc(var(--hang) + var(--inset-row)); }
 /* Suggestions: a dashed block inside the group it would join; row, why on the text edge, Dismiss | Accept at the bottom right.
    Padding 12 inline / 10 block inside the dash (Maggie, 4 Nov). */
-.ap .ab-block { display: grid; gap: var(--gap-tight); max-width: calc(560px + var(--inset-row) * 2); margin: 0 calc(var(--inset-row) * -1); padding: 10px 12px; border-radius: var(--r-box);
+.ap .ab-block { display: grid; gap: var(--gap-tight); max-width: calc(560px + var(--inset-row) * 2); margin: 0 calc(var(--inset-row) * -1) 0 0; padding: 10px 12px; border-radius: var(--r-box);
   outline: 1px dashed var(--hairline-strong); outline-offset: -1px; background: var(--draft-fill); }
 .ap .ab-block > .ab-rel { width: calc(100% + 8px); margin: 0 -4px; padding-inline: 4px; }
 .ap .ab-why { margin: 0 0 0 var(--hang); font-size: var(--fs-body); line-height: var(--lh-prose); color: var(--ink-2); max-width: var(--measure); }
@@ -210,17 +213,17 @@
   background: transparent; color: var(--ink-2); font: var(--w-medium) var(--fs-label)/1 var(--font); cursor: pointer; transition: background-color var(--t-hover) var(--ease-out); }
 .ap .ab-slot:hover { background: var(--hover); color: var(--ink); }
 /* Theme: theories as cards in a wrapping grid (no horizontal deck) */
-.ap .ab-full .pn-deck { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); grid-auto-columns: auto; margin: 0; padding: 0; overflow: visible; gap: var(--gap-item); align-items: start; }
+.ap .ab-full .pn-deck { mask-image: none; grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); grid-auto-columns: auto; margin: 0; padding: 0; overflow: visible; gap: var(--gap-item); align-items: start; }
 .ap .ab-full .pn-deck > .pn-tile { min-height: 0; height: auto; border-radius: var(--r-control) !important; box-shadow: var(--sh-raised); }
 .ap .ab-full .pn-deck > .pn-tile:hover { box-shadow: var(--sh-raised); background: var(--surface-hover); }
 .ap .ab-full .pn-deck > .pn-tile[data-draft], .ap .ab-full .pn-deck > .pn-tile:has(.ab-tile[data-draft]) { box-shadow: none; background: var(--draft-fill); outline: 1px dashed var(--hairline-strong); outline-offset: -1px; }
 .ap .ab-full .pn-deck > .ab-slot { align-self: center; justify-self: start; }
 .ap .ab-full .pn-feed-date { font: var(--w-medium) var(--fs-label)/var(--lh-ui) var(--font); color: var(--ink-2); }
 /* Prototype status sits in the key line */
-.ap .ab-keyline .pn-status { margin-left: calc(var(--gap-tight) * -1); }
 /* Tripwire: the sentence in ink; only its Signpost glyph is red. The tile hangs on the tile column. */
 .ap .ab-full .tw-tc-line { font-size: var(--fs-read); line-height: var(--lh-prose); color: var(--ink); }
 .ap .ab-full .tw-tc-lead { color: var(--ink-2); }
+.ap .ab-full .tw-tc-icon { margin-left: calc(var(--hang) * -1); }   /* the icon hangs in the gutter; the words start on the title edge */
 .ap .tw-tc-icon { margin-right: var(--gap-tile); vertical-align: calc((var(--line-prose) - var(--tile)) / -2 + 1px); }
 .ap .tw-tc-icon .ab-tile { vertical-align: top; }
 .ap .tw-tc-icon:not([data-tripped]) .ab-tile { background: var(--tile-bg); color: var(--ink-2); }
@@ -253,7 +256,6 @@
 /* A draft card keeps room under its name for Discard | Accept */
 .ap .ab-edge-host[data-draft] > .ap-card.ab-card { padding-bottom: calc(var(--control-sm) + var(--card-block) * 2); }
 .ap .ab-edge-host[data-draft] > .ap-card.ab-card > .ab-nm { -webkit-line-clamp: 3; }
-@media (max-width: 639px) { .ap .ab-head { margin-left: calc(var(--hang) - var(--tile-title) - var(--gap-tile-title) + 12px); } }
 
 /* View switcher (05): a floating bar, padding 2, radius 14, 28 segments (radius 12); ink 2 at rest; the current view is the one
    accent control: accent wash, accent glyph, Fill. */

@@ -351,6 +351,7 @@
   --line-ui: calc(var(--fs-body) * var(--lh-ui));
   --line-prose: calc(var(--fs-read) * var(--lh-prose));
   --hang: calc(var(--tile) + var(--gap-tile));
+  --edge-title: calc(var(--tile-title) + var(--gap-tile-title));   /* the title's left edge, measured from the big tile's left edge */
 
   /* 04 Surfaces: radii 4 / 7 / 10 / 14; shadows by tier; z by tier */
   --r-xs: 4px; --r-sm: 7px; --r-md: 10px; --r-lg: 14px; --r-pill: 999px;
