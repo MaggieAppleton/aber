@@ -47,7 +47,7 @@ app/scripts/local-service.sh update    # after merging to main: rebuild, switch,
 app/scripts/local-service.sh restart | stop | start | status | logs | uninstall
 ```
 
-Logs: `~/Library/Logs/Aber/aber.log`. Real entries are not backed up automatically; use `npm run backup` (see `app/backups/`).
+Logs: `~/Library/Logs/Aber/aber.log`. Real entries are not backed up automatically. `npm run backup` is a manual snapshot that defaults to `app/backups/<timestamp>/` inside the checkout (copy it elsewhere for real safety).
 
 ## Use Aber from an agent (MCP: read, search and capture)
 

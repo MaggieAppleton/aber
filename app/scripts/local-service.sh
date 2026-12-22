@@ -23,12 +23,12 @@ build() {
   if [ ! -f "$dir/app/dist/server/index.js" ]; then
     rm -rf "$dir"; mkdir -p "$dir"
     git -C "$CHECKOUT" archive main | tar -x -C "$dir"
-    # Prefer a copy-on-write clone of the checkout's dependencies when the lockfile matches; else npm ci.
-    if cmp -s "$CHECKOUT/app/package-lock.json" "$dir/app/package-lock.json" && [ -d "$CHECKOUT/app/node_modules" ]; then
-      cp -Rc "$CHECKOUT/app/node_modules" "$dir/app/node_modules"
-    else
-      (cd "$dir/app" && npm ci --no-audit --no-fund)
-    fi
+    # Install exactly from the lockfile; the network can drop, so retry.
+    for try in 1 2 3 4; do
+      (cd "$dir/app" && npm ci --no-audit --no-fund) && break
+      [ "$try" = 4 ] && { echo "npm ci failed: no network?" >&2; rm -rf "$dir"; exit 1; }
+      sleep 5
+    done
     (cd "$dir/app" && npm run build)
   fi
   ln -sfn "$dir" "$RELEASE/current"
