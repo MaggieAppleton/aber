@@ -3,7 +3,7 @@
 export const appDir = '/';
 export const repoDir = '/';
 export const config = {
-  dataDir: '/unavailable',
+  dataDir: '/r2', // virtual: shim/fs.ts and shim/app-image-input.ts map /r2/media/<path> to the R2 key media/<path>
   host: '0.0.0.0',
   port: 0,
   get agentMode() { return process.env.AGENT_MODE || 'live'; },

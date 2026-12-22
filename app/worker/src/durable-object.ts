@@ -13,6 +13,7 @@ import { EventHub } from './events.js';
 import { recoverStaleJobs } from '../../server/src/jobs/runner.js';
 import { nextWake, runQueue, RECOVERY_CHECK_MS } from './scheduler.js';
 import type { Env } from './env.js';
+import { bindMedia } from './media/bucket.js';
 
 const FAILURES_KEY = 'auth_failures';
 
@@ -33,6 +34,7 @@ export class AberDO extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.db = new DoDatabase(ctx.storage);
+    bindMedia(env.MEDIA);
     ctx.blockConcurrencyWhile(async () => {
       migrate(this.db);
       // A Durable Object has one live instance, so any job still 'running' when a new one starts belonged to an
@@ -42,7 +44,7 @@ export class AberDO extends DurableObject<Env> {
     });
     this.tools = createTools(asNodeDb(this.db));
     this.tools.subscribe(() => { this.hub.publish(); if (!this.draining) this.arming = this.arm(); });
-    this.api = createApi(asNodeDb(this.db), this.tools as never, this.hub, body => createChatResponse(asNodeDb(this.db), this.tools as unknown as ToolLayer, body));
+    this.api = createApi(asNodeDb(this.db), this.tools as never, this.hub, ctx.storage.kv as never, body => createChatResponse(asNodeDb(this.db), this.tools as unknown as ToolLayer, body));
   }
 
   fetch(request: Request): Response | Promise<Response> {

@@ -50,6 +50,8 @@
     "better-sqlite3": "13.0.3",
     "drizzle-orm": "0.45.4",
     "hono": "4.13.16",
+    "jpeg-js": "0.4.4",
+    "libheif-js": "1.23.7",
     "linkedom": "0.18.14",
     "marked": "18.1.1",
     "motion": "14.9.0",

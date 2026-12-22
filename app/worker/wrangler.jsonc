@@ -2,11 +2,13 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "aber",
   "main": "dist/worker.js",
-  // The bundle swaps the two Node-only modules (config, prompts) for Worker versions; see scripts/bundle.mjs.
+  // The bundle swaps the Node-only modules (config, prompts, ffmpeg-based transcribe and image-input, fs) for Worker versions; see scripts/bundle.mjs.
   "build": { "command": "node worker/scripts/bundle.mjs", "watch_dir": ["worker/src", "worker/shim", "server/src"] },
   "compatibility_date": "2026-08-01",
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": { "bindings": [{ "name": "ABER", "class_name": "AberDO" }] },
+  // Uploaded voice notes, photos and files, originals untouched. `wrangler dev` keeps a local bucket under --persist-to.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "aber-media" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AberDO"] }],
   // The Worker checks the session itself before serving any file, so the web app is not public.
   "assets": { "directory": "../web/dist", "binding": "ASSETS", "run_worker_first": true, "not_found_handling": "single-page-application" },

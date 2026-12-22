@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { config } from '../../config.js';
 import { recordedAdapter } from '../adapters.js';
 import { imageForModel } from '../image-input.js';
+import { imageMediaType } from '../../http/upload-info.js';
 import { choiceFor } from '../models.js';
 import { BudgetExceededError } from '../run.js';
 import { EvaluationBudgetExceededError } from '../spend-budget.js';
@@ -77,7 +78,7 @@ export async function assessImage(db: AgentDatabase, input: { mediaId: string; p
       const bytes = await imageForModel(path, { signal: ctx.signal });
       const result = await generateText({
         model: choice.model, system: SYSTEM, maxRetries: 0, abortSignal: ctx.signal, maxOutputTokens: 400,
-        messages: [{ role: 'user', content: [{ type: 'text', text: 'Judge this image.' }, { type: 'file', data: bytes, mediaType: 'image/jpeg' }] }],
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'Judge this image.' }, { type: 'file', data: bytes, mediaType: imageMediaType(bytes) }] }],
         providerOptions: { openai: { store: false } },
       });
       const value = parseJudgement(result.text);

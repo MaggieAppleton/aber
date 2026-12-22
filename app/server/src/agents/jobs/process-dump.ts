@@ -3,6 +3,7 @@ import { stat } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { config } from '../../config.js';
 import { imageForModel } from '../image-input.js';
+import { imageMediaType } from '../../http/upload-info.js';
 import { projectedModelOutput } from '../projection.js';
 import { runAgent, BudgetExceededError } from '../run.js';
 import { EvaluationBudgetExceededError } from '../spend-budget.js';
@@ -66,7 +67,8 @@ export async function processDump(db: AgentDatabase, layer: ToolLayer, dumpId: s
       const path = resolve(directory, image.path);
       if (!path.startsWith(`${directory}${sep}`)) throw new Error('Image path leaves the media directory');
       if ((await stat(path)).size > 20_000_000) throw new Error('Images above 20 MB need reducing before processing');
-      messageContent.push({ type: 'file', data: await imageForModel(path, { signal: options.signal }), mediaType: 'image/jpeg' });
+      const bytes = await imageForModel(path, { signal: options.signal });
+      messageContent.push({ type: 'file', data: bytes, mediaType: imageMediaType(bytes) });
     }
   }
   const result = await runAgent(db, {
