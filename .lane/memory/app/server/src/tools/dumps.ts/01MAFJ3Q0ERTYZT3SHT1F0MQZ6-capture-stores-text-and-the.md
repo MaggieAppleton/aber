@@ -4,8 +4,9 @@ anchor: function capture
 created: 2026-12-22T19:02:06Z
 norm: '1'
 sig: b82c53bd88cfa2e6
-body_hash: b852bd815aa169fe
-raw_hash: 8b00d5c5db43caf9
+body_hash: af9d686ca1b91fd2
+raw_hash: 0e2739a825923afe
+vouched: 2026-12-22T19:11:45Z
 lines: 15-35
 ---
 
