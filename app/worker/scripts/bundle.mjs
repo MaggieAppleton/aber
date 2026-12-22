@@ -2,6 +2,7 @@
 // prompts.ts reads .md files), so the Node server source needs no changes. wrangler then packages worker/dist.
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -16,6 +17,13 @@ const wasm = {
       const name = file.split('/').pop();
       copyFileSync(file, here(`../dist/${name}`));
       return { path: `./${name}`, external: true };
+    });
+    // nodejs_compat makes libheif's "am I in Node" check pass, which would read files; it must take the browser path.
+    b.onLoad({ filter: /libheif-wasm\/libheif\.js$/ }, async args => {
+      const source = await readFile(args.path, 'utf8');
+      const patched = source.replace('typeof process=="object"&&typeof process.versions=="object"&&typeof process.versions.node=="string"', 'false');
+      if (patched === source) throw new Error('libheif.js changed: its Node check was not found');
+      return { contents: patched, loader: 'js' };
     });
   },
 };
@@ -35,5 +43,5 @@ await build({
   entryPoints: [here('../src/index.ts')], outfile: here('../dist/worker.js'),
   bundle: true, format: 'esm', platform: 'neutral', target: 'es2023', sourcemap: true, logLevel: 'warning',
   conditions: ['workerd', 'worker', 'browser'], mainFields: ['browser', 'module', 'main'],
-  external: ['cloudflare:*', 'node:*', 'fs', 'path'] /* libheif.js names them behind a Node check it never passes in a Worker */, plugins: [swap, wasm],
+  external: ['cloudflare:*', 'node:*', 'fs', 'path'] /* libheif.js names them behind a Node check that is patched out */, plugins: [swap, wasm],
 });
