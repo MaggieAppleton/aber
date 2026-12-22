@@ -23,7 +23,13 @@ build() {
   if [ ! -f "$dir/app/dist/server/index.js" ]; then
     rm -rf "$dir"; mkdir -p "$dir"
     git -C "$CHECKOUT" archive main | tar -x -C "$dir"
-    (cd "$dir/app" && npm ci --no-audit --no-fund && npm run build)
+    # Prefer a copy-on-write clone of the checkout's dependencies when the lockfile matches; else npm ci.
+    if cmp -s "$CHECKOUT/app/package-lock.json" "$dir/app/package-lock.json" && [ -d "$CHECKOUT/app/node_modules" ]; then
+      cp -Rc "$CHECKOUT/app/node_modules" "$dir/app/node_modules"
+    else
+      (cd "$dir/app" && npm ci --no-audit --no-fund)
+    fi
+    (cd "$dir/app" && npm run build)
   fi
   ln -sfn "$dir" "$RELEASE/current"
   echo "release: $sha"
