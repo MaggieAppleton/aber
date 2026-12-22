@@ -1,6 +1,10 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import type { Database } from 'better-sqlite3';
+import { bodyLimit } from 'hono/body-limit';
+import { withOriginals, listPrivacyReviews } from '../../server/src/tools/privacy.js';
+import { listImageReviews } from '../../server/src/tools/image-privacy.js';
+import { fetchArticle } from '../../server/src/agents/fetch-article.js';
 import { getWorld, getObject, getDump, listDumps } from '../../server/src/tools/queries.js';
 import { selectSignalPage } from '../../server/src/tools/signals-page.js';
 import { mcpHandler } from '../../server/src/http/mcp.js';
@@ -25,10 +29,10 @@ const captureInput = z.object({
  */
 export function createApi(db: Database, tools: ToolRegistry, hub: EventHub, kv: Kv, chat?: (body: unknown) => Promise<Response> | Response) {
   const app = new Hono();
-  app.get('/api/dumps', c => c.json(listDumps(db, c.req.query('bin') === '1')));
+  app.get('/api/dumps', c => c.json(withOriginals(db, listDumps(db, c.req.query('bin') === '1'))));
   app.get('/api/dumps/:id', c => {
     const dump = getDump(db, c.req.param('id'));
-    return dump ? c.json(dump) : c.json({ error: 'Dump not found' }, 404);
+    return dump ? c.json(withOriginals(db, [dump])[0]) : c.json({ error: 'Dump not found' }, 404);
   });
   app.post('/api/dumps', async c => {
     const key = c.req.header('Idempotency-Key');
@@ -71,7 +75,7 @@ export function createApi(db: Database, tools: ToolRegistry, hub: EventHub, kv: 
       throw error;
     }
   });
-  app.get('/api/world', c => c.json(getWorld(db, 'maggie', { signalPage: { cursor: c.req.query('cursor'), limit: c.req.query('limit') } })));
+  app.get('/api/world', c => c.json({ ...getWorld(db, 'maggie', { signalPage: { cursor: c.req.query('cursor'), limit: c.req.query('limit') } }), privacy: listPrivacyReviews(db), imagePrivacy: listImageReviews(db) }));
   app.get('/api/signals', c => {
     const page = selectSignalPage(db, { cursor: c.req.query('cursor'), limit: c.req.query('limit') });
     return c.json({ signals: page.ids.map(id => getObject(db, 'signal', id)!), signalPage: page.signalPage });
@@ -85,10 +89,17 @@ export function createApi(db: Database, tools: ToolRegistry, hub: EventHub, kv: 
     const result = await tools.call(c.req.param('name'), await c.req.json(), OWNER);
     return c.json(result ?? { ok: true });
   });
-  app.get('/api/link-preview', c => {
+  const previews = new Map<string, { title: string; at: number }>();
+  app.get('/api/link-preview', async c => {
     const parsed = z.string().url().safeParse(c.req.query('url'));
     if (!parsed.success) return c.json({ error: 'A valid URL is required' }, 400);
-    return c.json({ title: new URL(parsed.data).hostname.replace(/^www\./, '') });
+    const cached = previews.get(parsed.data);
+    if (cached && Date.now() - cached.at < 600000) return c.json({ title: cached.title });
+    const article = await fetchArticle(parsed.data);
+    const title = article?.title || new URL(parsed.data).hostname.replace(/^www\./, '');
+    if (previews.size >= 100) previews.delete(previews.keys().next().value!);
+    previews.set(parsed.data, { title, at: Date.now() });
+    return c.json({ title });
   });
   app.post('/api/chat', async c => {
     if (!chat) return c.json({ error: 'Chat is unavailable' }, 503);
@@ -96,6 +107,7 @@ export function createApi(db: Database, tools: ToolRegistry, hub: EventHub, kv: 
   });
   installMedia(app, db, kv, tools);
   app.get('/api/events/stream', () => hub.stream());
+  app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024, onError: c => c.json({ error: 'Request too large' }, 413) }));
   app.all('/mcp', mcpHandler(db, tools));
   app.get('/api/*', c => c.json({ error: 'Route not found' }, 404));
   app.onError(handleError);

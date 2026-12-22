@@ -3,10 +3,14 @@ import { parse, type Row } from './core.js';
 import { selectSignalPage, type SignalPageOptions } from './signals-page.js';
 const collection:Record<string,string>={dump:'dumps',signal:'signals',theme:'themes',theory:'theories',prototype:'prototypes',suggestion:'suggestions',merge:'merges'};
 const all=(db:Database,sql:string,...params:any[]):Row[]=>db.prepare(sql).all(...params) as Row[];
+// The Node app shows times in the machine's zone; workerd is always UTC, so the Worker sets ABER_TIMEZONE.
+const zone=():string|undefined=>process.env.ABER_TIMEZONE||undefined;
+const ymd=(d:Date):number=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:zone(),year:'numeric',month:'2-digit',day:'2-digit'}).format(d).split('-').map(Number);return Date.UTC(p[0],p[1]-1,p[2]);};
 function dayLabel(value:string):string {
- const date=new Date(value);const today=new Date();const days=Math.round((Date.UTC(today.getFullYear(),today.getMonth(),today.getDate())-Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()))/86400000);
- if(days===0)return 'Today';if(days===1)return 'Yesterday';return date.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+ const date=new Date(value);const days=Math.round((ymd(new Date())-ymd(date))/86400000);
+ if(days===0)return 'Today';if(days===1)return 'Yesterday';return date.toLocaleDateString('en-GB',{timeZone:zone(),weekday:'short',day:'numeric',month:'short'});
 }
+const timeLabel=(value:string):string=>new Date(value).toLocaleTimeString('en-GB',{timeZone:zone(),hour:'2-digit',minute:'2-digit'});
 function alias(row:Row):Row {
  const out:Row={...row};for(const [key,value] of Object.entries(row))out[key.replace(/_([a-z])/g,(_,l)=>l.toUpperCase())]=value;
  return out;
@@ -26,7 +30,7 @@ export function getDump(db:Database,id:string,ownerId='maggie'):Row|null {
  const runs=all(db,'SELECT r.* FROM agent_runs r JOIN jobs j ON r.job_id=j.id WHERE j.owner_id=? ORDER BY r.started_at,r.id',ownerId).filter(r=>{const job=db.prepare('SELECT payload_json FROM jobs WHERE id=?').get(r.job_id) as Row|undefined;return parse<Row>(job?.payload_json,{}).dumpId===id;});
  const jobs=all(db,'SELECT * FROM jobs WHERE owner_id=? ORDER BY created_at,id',ownerId).filter(j=>parse<Row>(j.payload_json,{}).dumpId===id);
  const kind=attachments.some(a=>a.kind==='audio')||/^Voice note/.test(raw.text)?'voice':attachments.some(a=>a.kind==='link')?'link':'text';
- return {...alias(raw),context:parse(raw.context_json,[]),isAsk:!!raw.is_ask,day:dayLabel(raw.captured_at),time:new Date(raw.captured_at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),first:raw.text.split('\n')[0]||attachments[0]?.title||'Voice note',kind,produced:[...signals.map(s=>s.id),...drafts.map(d=>d.id)],signals,drafts,attachments,transcripts,replies,merges,runs,jobs};
+ return {...alias(raw),context:parse(raw.context_json,[]),isAsk:!!raw.is_ask,day:dayLabel(raw.captured_at),time:timeLabel(raw.captured_at),first:raw.text.split('\n')[0]||attachments[0]?.title||'Voice note',kind,produced:[...signals.map(s=>s.id),...drafts.map(d=>d.id)],signals,drafts,attachments,transcripts,replies,merges,runs,jobs};
 }
 export function listDumps(db:Database,bin:boolean|number=false,ownerId='maggie'):Row[] {
  return all(db,`SELECT id FROM dumps WHERE owner_id=? AND deleted_at IS ${bin?'NOT ':''}NULL ORDER BY captured_at DESC,id DESC`,ownerId).map(r=>getDump(db,r.id,ownerId)!);

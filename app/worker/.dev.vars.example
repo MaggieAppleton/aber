@@ -6,6 +6,8 @@ ABER_SESSION_SECRET=local-session-secret-0000000000000001
 ABER_LOGIN_TOKEN=local-login-token-000000000000000002
 ABER_CAPTURE_TOKEN=local-capture-token-0000000000000003
 ABER_MCP_TOKEN=local-mcp-token-000000000000000000004
+# Only needed while moving data in (scripts/aber-move.mjs) or restoring a backup. Delete it afterwards.
+ABER_ADMIN_TOKEN=local-admin-token-00000000000000000005
 # fake = scripted models, no provider calls. Use live with real keys in .dev.vars only.
 AGENT_MODE=fake
 DAILY_SPEND_CAP_USD=5

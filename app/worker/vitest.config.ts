@@ -34,7 +34,7 @@ export default defineConfig({
   plugins: [bytesImports, redirectAppTests, cloudflareTest({ wrangler: { configPath: fileURLToPath(new URL('./wrangler.jsonc', import.meta.url)) }, miniflare: { bindings: {
     HOST: '127.0.0.1', ABER_INSECURE_COOKIES: '1', ABER_ALLOWED_HOSTS: 'aber.example.test',
     ABER_SESSION_SECRET: 'test-session-secret-000000000000001', ABER_LOGIN_TOKEN: 'test-login-token-0000000000000002',
-    ABER_CAPTURE_TOKEN: 'test-capture-token-00000000000003', ABER_MCP_TOKEN: 'test-mcp-token-0000000000000000004',
+    ABER_CAPTURE_TOKEN: 'test-capture-token-00000000000003', ABER_MCP_TOKEN: 'test-mcp-token-0000000000000000004', ABER_ADMIN_TOKEN: 'test-admin-token-0000000000000000005',
     AGENT_MODE: 'fake', JEV_MODE: 'off', DAILY_SPEND_CAP_USD: '5',
   } } })],
   server: { fs: { strict: false } },

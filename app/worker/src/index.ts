@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { installAuth } from '../../server/src/http/auth.js';
 import { isAllowedRequest, isAllowedOrigin } from '../../server/src/http/local-request.js';
+import { installAdmin } from './admin.js';
 import { resolveConfig, type Env, type WorkerConfig } from './env.js';
 
 export { AberDO } from './durable-object.js';
@@ -21,6 +22,7 @@ export function createFront(env: Env, config: WorkerConfig = resolveConfig(env))
     if (origin && !SAFE_METHODS.includes(c.req.method) && !isAllowedOrigin(origin, config.allowedHosts)) return c.json({ error: 'Requests must come from the app' }, 403);
     await next();
   });
+  installAdmin(app, env, stub);
   installAuth(app, config.auth, {
     failures: { limited: () => stub().authLimited(Date.now()), record: () => stub().authRecordFailure(Date.now()) },
   });
@@ -32,5 +34,11 @@ export function createFront(env: Env, config: WorkerConfig = resolveConfig(env))
 export default {
   fetch(request: Request, env: Env) {
     return createFront(env).fetch(request);
+  },
+  // The daily backup (see triggers.crons in wrangler.jsonc). Without the BACKUPS bucket it says so in the logs and does nothing.
+  async scheduled(_event: ScheduledController, env: Env) {
+    if (!env.BACKUPS) { console.error('Aber backup skipped: no BACKUPS bucket is set up'); return; }
+    const manifest = await env.ABER.get(env.ABER.idFromName('maggie')).backupNow('scheduled');
+    console.log(`Aber backup ${manifest.id}: ${manifest.counts.dumps ?? 0} dumps, ${manifest.mediaFiles} media files, ${manifest.mediaPending} not yet copied`);
   },
 } satisfies ExportedHandler<Env>;

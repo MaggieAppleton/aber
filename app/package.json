@@ -31,6 +31,7 @@
     "worker:gen": "node worker/scripts/gen-migrations.mjs",
     "worker:build": "npm run build:web && npm run worker:gen && wrangler deploy --dry-run --outdir worker/.wrangler/dryrun -c worker/wrangler.jsonc",
     "build:web": "vite build",
+    "worker:deploy": "npm run build:web && npm run worker:gen && wrangler deploy -c worker/wrangler.jsonc",
     "worker:dev": "npm run build:web && npm run worker:gen && wrangler dev -c worker/wrangler.jsonc --local --persist-to worker/.wrangler/state",
     "worker:typecheck": "npm run worker:gen && tsc -p worker/tsconfig.json",
     "worker:test": "npm run worker:gen && node worker/scripts/bundle.mjs && vitest run -c worker/vitest.config.ts"

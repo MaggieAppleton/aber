@@ -14,6 +14,9 @@ import { recoverStaleJobs } from '../../server/src/jobs/runner.js';
 import { nextWake, runQueue, RECOVERY_CHECK_MS } from './scheduler.js';
 import type { Env } from './env.js';
 import { bindMedia } from './media/bucket.js';
+import { counts, exportTables, importTables, tableHashes, type Tables, type ImportResult } from './snapshot.js';
+import { createBackup, listBackups, mediaEntries, restoreBackup, type Buckets, type Manifest, type MediaEntry, type RestoreResult } from './backup.js';
+import { hashObject } from './media/upload.js';
 
 const FAILURES_KEY = 'auth_failures';
 
@@ -83,6 +86,41 @@ export class AberDO extends DurableObject<Env> {
       await this.arm();
     }
   }
+
+  private buckets(): Buckets {
+    if (!this.env.MEDIA || !this.env.BACKUPS) throw new Error('Backups are not set up: the MEDIA and BACKUPS buckets are both needed');
+    return { media: this.env.MEDIA, backups: this.env.BACKUPS };
+  }
+
+  // Everything below is reached only through the front Worker's /api/admin routes, which need ABER_ADMIN_TOKEN, and the cron trigger.
+
+  /** What the Worker holds, for checking a move: row counts, and each media file checked against its recorded size and SHA-256. */
+  async adminManifest(): Promise<{ counts: Record<string, number>; hashes: Record<string, string>; migrations: string[]; media: (MediaEntry & { ok: boolean; reason?: string })[] }> {
+    const media: (MediaEntry & { ok: boolean; reason?: string })[] = [];
+    for (const entry of mediaEntries(this.db)) {
+      try {
+        const found = await hashObject(`media/${entry.path}`);
+        const ok = found.bytes === entry.bytes && found.sha256 === entry.sha256;
+        media.push({ ...entry, ok, ...(ok ? {} : { reason: 'size or checksum differs' }) });
+      } catch { media.push({ ...entry, ok: false, reason: 'file is missing from storage' }); }
+    }
+    const migrations = (this.db.prepare('SELECT id FROM schema_migrations ORDER BY id').all() as { id: string }[]).map(row => row.id);
+    return { counts: counts(this.db), hashes: await tableHashes(this.db), migrations, media };
+  }
+
+  /** Loads a whole data set in one step: all of it lands or none. A safety backup is taken first when overwriting. */
+  async adminImport(tables: Tables, replace: boolean): Promise<ImportResult & { safety?: string }> {
+    let safety: string | undefined;
+    if (replace && this.env.BACKUPS && this.env.MEDIA) safety = (await createBackup(this.db, this.buckets(), { label: 'before-import', media: false })).id;
+    return { ...importTables(this.db, tables, { replace }), ...(safety ? { safety } : {}) };
+  }
+
+  /** Every table as JSON, for taking the data back out (see scripts/aber-move.mjs export). */
+  adminExport(): { tables: Tables; media: MediaEntry[] } { return { tables: exportTables(this.db), media: mediaEntries(this.db) }; }
+
+  backupNow(label = 'manual'): Promise<Manifest> { return createBackup(this.db, this.buckets(), { label }); }
+  async backupList(): Promise<Manifest[]> { return listBackups(this.buckets().backups); }
+  restore(id: string): Promise<RestoreResult> { return restoreBackup(this.db, this.buckets(), id); }
 
   // Failed-login counter for the front Worker's rate limit. Kept here so it is shared by every isolate and survives restarts.
   private recentFailures(now: number): number[] {

@@ -35,6 +35,7 @@ const swap = {
     b.onResolve({ filter: /(^|\/)image-input\.js$/ }, args => args.importer.includes('/server/src/agents/jobs/') ? { path: here('../shim/app-image-input.ts') } : null);
     // The few file calls the job code makes (stat, rm) become R2 calls.
     b.onResolve({ filter: /^node:fs\/promises$/ }, args => /\/server\/src\/(agents\/jobs|jobs)\//.test(args.importer) ? { path: here('../shim/fs.ts') } : null);
+    b.onResolve({ filter: /(^|\/)fetch-article\.js$/ }, args => /\/server\/src\/agents\/jobs\//.test(args.importer) || args.importer.includes('/worker/src/') ? { path: here('../shim/app-fetch-article.ts') } : null);
     b.onResolve({ filter: /(^|\/)prompts\.js$/ }, args => args.importer.includes('/server/src/agents/') ? { path: here('../shim/app-prompts.ts') } : null);
   },
 };
