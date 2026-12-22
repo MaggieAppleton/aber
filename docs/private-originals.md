@@ -36,7 +36,7 @@ Never modify `private_originals` rows by hand; use `restoreOriginal` and write t
 
 - Directly typed theory, signal and prototype text (`editSignal`, `writeTheory`, `editTheory`...) and chat-agent drafts do not go through the check. Agent drafts made by processing derive from cleaned text.
 - Chat: the latest message is cleaned before the model sees it. Earlier turns come from the browser as typed.
-- Images and audio are kept private, not cleaned. Image checking is a later slice.
+- Audio and video are never cleaned or checked: they stay private (`media.privacy_state='private'`). Images are checked, see below.
 - `scripts/import-next-notes.ts`, `seed` and demo seed insert dumps directly with `privacy_state='unchecked'`.
 
 ## Worker port
@@ -46,3 +46,17 @@ The Worker (`app/worker`) has no processing yet. Migration 0004 is generated int
 ## Accuracy set
 
 `npx tsx evals/privacy.ts` runs 23 made-up cases with the real models (calibrated to the rubric from the existing-data review: names alone are fine, redact criticism and truly sensitive material). Last run: 21 of 23 as expected, 0 misses, 2 harmless false positives (mild remarks, held for review), 6 held, spend about $0.003.
+
+## Images
+
+New images are private until a cheap vision model (gpt-6-luna) has looked at them. No pixels are edited. `media.privacy_state`: `pending` (new image), `public` (judged safe, or the owner chose it), `private` (risky, or the owner chose it; audio, video and files start here), `held` (unsure or the check failed; private until the owner decides), `unchecked` (older media, treated as private).
+
+1. Capture and upload set the state (`initialMediaState`). Images are `pending`, everything else `private`.
+2. `ensureClean` also checks every `pending` image of the dump (`assessImage` in `agents/jobs/image-privacy.ts`, applied by `applyImageVerdict` in `tools/image-privacy.ts`). The model returns `safe`, `private` or `unsure` with categories (name, handle, message, face, criticism, secret, personal) and a one-line reason. A "safe" that names a category becomes `unsure`. Any failure is `check_failed`. Both are held.
+3. A held image blocks processing of its dump, like held text. The Briefing "Privacy" group shows the image and what the check saw; the owner picks Keep private, Make public, or Check again (`resolveImagePrivacy`, person-only).
+4. Only `public` images reach a model (`modelImages` in `process-dump.ts`), so text read from a private image cannot become a signal. Use `publicImages(db, ownerId)` for anything that publishes media. The public snapshot currently exports no media.
+5. The reason and categories can quote names, so they live only in `image_checks`, read by the app's own routes (`imagePrivacy` in `/api/world`). Agent traces hold the verdict only.
+
+Images attached only to a prototype (not a dump) are never checked and stay `pending`, which is private. The Worker has no processing yet; it must run the same check before reading an image and treat every state but `public` as private.
+
+Accuracy set: `npx tsx evals/image-privacy.ts` renders 11 made-up screenshots (fake people and keys) and runs the real model. Last run: 11 of 11 as expected (4 safe, 7 sensitive including a prompt-injection screenshot), 0 misses, 0 false positives, spend about $0.0014.

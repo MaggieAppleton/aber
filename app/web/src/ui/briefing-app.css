@@ -92,3 +92,4 @@
 .br-pv-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; color: var(--ap-ink-2); }
 .br-pv-edit { width: 100%; box-sizing: border-box; font: inherit; padding: var(--size-px-6) var(--size-px-8); border-radius: var(--size-px-6); border: var(--size-px-1) solid var(--color-gray-0-a-28); background: var(--ap-surface); color: var(--ap-ink); resize: vertical; }
 .br-pv-acts { display: flex; justify-content: flex-end; gap: var(--size-px-6); flex-wrap: wrap; }
+.br-img { display: block; max-width: 100%; max-height: 260px; object-fit: contain; border-radius: var(--size-px-6); background: var(--color-gray-0-a-28); }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { Database } from '../db/index.js';
 import { define, enqueue, insert, parse, result, target, type Row, type ToolContext } from './core.js';
 import { getDump } from './queries.js';
+import { waitingImages } from './image-privacy.js';
 
 /*
  Private originals. New text is checked before anything reads it; what every reader sees (processing, agents,
@@ -107,7 +108,7 @@ export function waitingParts(db: Database, dumpId: string, states: string[]): Pa
   const transcripts = db.prepare(`SELECT owner_id,dump_id,media_id FROM transcripts WHERE dump_id=? AND privacy_state IN (${marks}) ORDER BY media_id`).all(dumpId, ...states) as Row[];
   return [...(dump ? [partOf('dump', dump.id, dump.owner_id)] : []), ...transcripts.map(t => partOf('transcript', `${t.dump_id}:${t.media_id}`, t.owner_id))];
 }
-export const isHeld = (db: Database, dumpId: string): boolean => waitingParts(db, dumpId, ['held']).length > 0;
+export const isHeld = (db: Database, dumpId: string): boolean => waitingParts(db, dumpId, ['held']).length > 0 || waitingImages(db, dumpId, ['held']).length > 0;
 
 /** What the owner sees in the Briefing: each held part with its original and the proposal. */
 export function listPrivacyReviews(db: Database, ownerId = 'maggie'): Row[] {
@@ -132,7 +133,7 @@ export function withOriginals(db: Database, dumps: Row[], ownerId = 'maggie'): R
   });
 }
 
-function enqueueNext(ctx: ToolContext, dumpId: string): void {
+export function enqueueNext(ctx: ToolContext, dumpId: string): void {
   const audio = (ctx.db.prepare("SELECT a.media_id FROM dump_attachments a WHERE a.dump_id=? AND a.kind='audio'").all(dumpId) as Row[])
     .some(a => !ctx.db.prepare('SELECT 1 FROM transcripts WHERE dump_id=? AND media_id=?').get(dumpId, a.media_id));
   const kind = audio ? 'transcribe' : 'process_dump';
@@ -167,7 +168,7 @@ export const privacyTools = {
     writePart(ctx.db, part, { text, state: next }, actor, ctx.now, 'resolvePrivacy');
     dropHold(ctx.db, part);
     if (next === 'approved') dropOriginal(ctx.db, part);
-    if (!waitingParts(ctx.db, part.dumpId, ['held', 'pending']).length && !dump.deleted_at) enqueueNext(ctx, part.dumpId);
+    if (!waitingParts(ctx.db, part.dumpId, ['held', 'pending']).length && !waitingImages(ctx.db, part.dumpId, ['held', 'pending']).length && !dump.deleted_at) enqueueNext(ctx, part.dumpId);
     return result(ctx, 'dump', getDump(ctx.db, part.dumpId, ctx.ownerId)!);
   }),
 };

@@ -17,7 +17,7 @@ function suggestion(db:Database,row:Row):Row {
 }
 export function getDump(db:Database,id:string,ownerId='maggie'):Row|null {
  const raw=db.prepare('SELECT * FROM dumps WHERE id=? AND owner_id=?').get(id,ownerId) as Row|undefined;if(!raw)return null;
- const attachments=all(db,'SELECT a.*,m.path,m.mime,m.bytes,m.sha256 FROM dump_attachments a LEFT JOIN media m ON m.id=a.media_id WHERE a.dump_id=? AND a.owner_id=? ORDER BY a.position,a.id',id,ownerId).map(alias);
+ const attachments=all(db,'SELECT a.*,m.path,m.mime,m.bytes,m.sha256,m.privacy_state FROM dump_attachments a LEFT JOIN media m ON m.id=a.media_id WHERE a.dump_id=? AND a.owner_id=? ORDER BY a.position,a.id',id,ownerId).map(alias);
  const signals=all(db,'SELECT s.* FROM signals s JOIN signal_origins o ON o.signal_id=s.id WHERE o.dump_id=? AND s.owner_id=? AND s.discarded_at IS NULL AND s.merged_into_id IS NULL AND s.deleted_by_dump_id IS NULL ORDER BY s.created_at,s.id',id,ownerId).map(alias);
  const drafts=all(db,"SELECT DISTINCT e.object_kind kind,e.object_id id FROM events e WHERE e.dump_id=? AND e.tool IN ('createDraftTheme','createDraftTheory','createDraftPrototype') AND e.owner_id=? ORDER BY e.at,e.id",id,ownerId);
  const replies=all(db,'SELECT * FROM replies WHERE dump_id=? AND owner_id=? ORDER BY created_at,id',id,ownerId).map(r=>({...alias(r),parts:parse(r.parts_json,[])}));

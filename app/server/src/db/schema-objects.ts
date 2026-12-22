@@ -48,6 +48,7 @@ export const media = sqliteTable('media', {
   mime: text('mime').notNull(),
   bytes: integer('bytes').notNull(),
   sha256: text('sha256').notNull(),
+  privacy_state: text('privacy_state').notNull().default('unchecked'),
   created_at: text('created_at').notNull(),
   created_by: text('created_by').notNull(),
   updated_at: text('updated_at').notNull(),

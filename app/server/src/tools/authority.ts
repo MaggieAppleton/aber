@@ -11,7 +11,7 @@ export function assertPerson(actor: Actor): void {
 }
 export function assertMayWrite(actor: Actor, target: { kind: ObjectKind | string; id?: string; status?: string; draft?: number | boolean; createdBy?: string; created_by?: string; updatedBy?: string; updated_by?: string }, tool: string): void {
   if (actor.kind === 'person') return;
-  const never = ['captureDump','deleteDump','restoreDump','previewDeleteDump','retryDump','resolvePrivacy','unfileSignal','undoMerge','discardSignal','markSeen','writeTheme','writeTheory','acceptDraft','rephraseDraft','discardDraft','setConfidence','setHorizon','setTripwire','retireTheme','retireTheory','decideSuggestion'];
+  const never = ['captureDump','deleteDump','restoreDump','previewDeleteDump','retryDump','resolvePrivacy','resolveImagePrivacy','unfileSignal','undoMerge','discardSignal','markSeen','writeTheme','writeTheory','acceptDraft','rephraseDraft','discardDraft','setConfidence','setHorizon','setTripwire','retireTheme','retireTheory','decideSuggestion'];
   if (never.includes(tool)) throw new AuthorityError(`${tool} is a person decision`);
   if (tool.startsWith('propose') || tool.startsWith('createDraft') || ['createSignal','attachOrigin','fileSignal','recordMention','mergeNearDuplicateSignals','reply'].includes(tool)) return;
   if (['theme','theory','prototype'].includes(target.kind)) {

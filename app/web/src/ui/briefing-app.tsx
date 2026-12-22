@@ -11,6 +11,7 @@ import { SignalRow, ThemeName, type ObjKind, type OnOpen } from "./panes";
 import { clearError, field, json, markRead, mutate, useWorld, world, type Row } from "../data/live";
 import "./briefing-app.css";
 import { BriefingPrivacy } from "./briefing-privacy";
+import { BriefingImagePrivacy } from "./briefing-image-privacy";
 import { SuggestionReview } from "./suggestion-review";
 import { SignalCard } from "./signal-card";
 import { draftDecision, useDraftDecisions } from "../data/draft-decisions";
@@ -19,6 +20,7 @@ type Item={id:string;group:string;kind:string;target:string;targetKind:ObjKind;r
 function itemsNow(): Item[] {
   const items: Item[]=[];
   for(const review of world.privacy??[]) items.push({id:`privacy:${review.id}`,group:"Privacy",kind:"privacy",target:review.dumpId,targetKind:"theory",row:review});
+  for(const review of world.imagePrivacy??[]) items.push({id:`privacy:${review.id}`,group:"Privacy",kind:"image-privacy",target:review.dumpId,targetKind:"theory",row:review});
   for(const suggestion of world.suggestions) if(suggestion.status==="pending" && currentSuggestion(suggestion) && field(suggestion,"seenAt")==null) items.push({id:suggestion.id,group:suggestion.kind==="challenge"?"Challenges":"Suggestions",kind:suggestion.kind,target:field(suggestion,"targetId"),targetKind:field(suggestion,"targetKind")??"theory",row:suggestion});
   for(const [kind,rows] of [["theory",world.theories],["theme",world.themes],["prototype",world.prototypes]] as const) for(const row of rows) if((row.status==="draft"||row.draft) && field(row,"seenAt")==null && !draftDecision(row.id)) items.push({id:row.id,group:"Drafts",kind:"draft",target:row.id,targetKind:kind,row});
   for(const merge of world.merges) if(!field(merge,"undoneAt") && field(merge,"seenAt")==null)items.push({id:merge.id,group:"Merged",kind:"near-dup",target:field(merge,"survivorId"),targetKind:"theme",row:merge});
@@ -39,12 +41,12 @@ export function BriefingView({host,phone}:{host:BriefingHost;phone?:boolean}) {
   const root=useRef<HTMLDivElement>(null);
   const current=items.find(x=>x.id===cursor)??items[0];
   const open=(item:Item)=>{
-    if(item.kind==="privacy")return;
+    if(item.kind==="privacy"||item.kind==="image-privacy")return;
     if(item.kind==="near-dup") {const s=SIGNALS.find(s=>s.id===item.target);if(s?.themes[0])host.onOpen("theme",s.themes[0]);}
     else host.onOpen(item.targetKind,item.target);
   };
   const decide=async(item:Item,decision:"accepted"|"discarded")=>{
-    if(item.kind==="privacy")return;
+    if(item.kind==="privacy"||item.kind==="image-privacy")return;
     if(item.kind==="challenge") {
       if(challengePending.current.has(item.id))return;
       const suggestion=world.suggestions.find(row=>row.id===item.id);
@@ -89,7 +91,7 @@ export function BriefingView({host,phone}:{host:BriefingHost;phone?:boolean}) {
     <Overnight onLog={host.onLog} processing={processing}/>
     {!items.length&&!undoFailures.length&&<p className="ap-muted">All caught up.</p>}
     {GROUPS.map(group=><section className="br-group" key={group}>{(items.some(x=>x.group===group)||group==="Challenges"&&undoFailures.length>0)&&<h3 className="ap-label br-group-name">{group}<span className="ap-num">{items.filter(x=>x.group===group).length+(group==="Challenges"?undoFailures.length:0)}</span></h3>}{group==="Challenges"&&undoFailures.map(failure=><BriefingUndoFailure key={failure.id} {...failure} onOpen={host.onOpen}/>)}<AnimatePresence initial={false}>{items.filter(x=>x.group===group).map(item=><motion.div layout="position" key={item.id} className="br-item" data-bid={item.id} data-cursor={current?.id===item.id?"":undefined} onPointerEnter={()=>setCursor(item.id)} onFocus={()=>setCursor(item.id)} onPointerDown={()=>setCursor(item.id)} exit={{opacity:0,x:40}} transition={{duration:.2}}>
-      {item.kind==="privacy"?<BriefingPrivacy review={item.row}/>:item.kind==="challenge"?<BriefingChallenge suggestion={item.row} onOpen={host.onOpen} onDecide={d=>void decide(item,d)} busy={challengeBusy[item.id]} error={challengeErrors[item.id]}/>:<BriefingItem item={item} host={host} onOpen={()=>open(item)} onDecide={d=>void decide(item,d)}/>}
+      {item.kind==="privacy"?<BriefingPrivacy review={item.row}/>:item.kind==="image-privacy"?<BriefingImagePrivacy review={item.row}/>:item.kind==="challenge"?<BriefingChallenge suggestion={item.row} onOpen={host.onOpen} onDecide={d=>void decide(item,d)} busy={challengeBusy[item.id]} error={challengeErrors[item.id]}/>:<BriefingItem item={item} host={host} onOpen={()=>open(item)} onDecide={d=>void decide(item,d)}/>}
     </motion.div>)}</AnimatePresence></section>)}
   </div></div></div>;
 }

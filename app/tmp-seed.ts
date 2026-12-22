@@ -1,0 +1,15 @@
+import { createDatabase, migrate } from './server/src/db/index.js';
+import { createTools } from './server/src/tools/index.js';
+import { applyImageVerdict, waitingImages } from './server/src/tools/image-privacy.js';
+import { resolve } from 'node:path';
+const db = createDatabase(resolve(process.env.ABER_DATA_DIR!, 'aber.db')); migrate(db);
+db.prepare('INSERT OR IGNORE INTO people(id,name,created_at) VALUES(?,?,?)').run('maggie', 'Maggie', new Date().toISOString());
+const tools = createTools(db); const person = { kind: 'person', id: 'maggie' } as const;
+const mk = (name: string, text: string) => tools.call('captureDump', { text, media: [{ path: `2026/12/${name}.png`, mime: 'image/png', bytes: 100, sha256: name }] }, person) as any;
+const a = mk('chat-neutral', ''), b = mk('call-grid', ''), c = mk('price-chart', '');
+const set = (d: any, v: any) => { for (const i of waitingImages(db, d.id, ['pending'])) applyImageVerdict(db, i, v); };
+set(a, { verdict: 'unsure', categories: ['name', 'message'], reason: 'A group chat with first and last names, planning lunch. Nothing critical is said.' });
+set(b, { verdict: 'check_failed', categories: [], reason: 'The image could not be checked.' });
+set(c, { verdict: 'safe', categories: [], reason: 'A chart.' });
+db.prepare("UPDATE jobs SET status='done'").run();
+console.log('seeded');

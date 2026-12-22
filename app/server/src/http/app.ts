@@ -8,6 +8,7 @@ import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { config, appDir } from '../config.js';
 import { withOriginals, listPrivacyReviews } from '../tools/privacy.js';
+import { listImageReviews } from '../tools/image-privacy.js';
 import { getWorld, getObject, getDump, listDumps } from '../tools/queries.js';
 import { selectSignalPage } from '../tools/signals-page.js';
 import { captureHandler, type ToolRegistry } from './capture.js';
@@ -61,7 +62,7 @@ export function createApp(db: Database.Database, tools: ToolRegistry, options: O
     return dump ? c.json(withOriginals(db, [dump])[0]) : c.json({ error: 'Dump not found' }, 404);
   });
   const signalOptions = (query: (name: string) => string | undefined) => ({ cursor: query('cursor'), limit: query('limit') });
-  app.get('/api/world', c => c.json({ ...getWorld(db, 'maggie', { signalPage: signalOptions(name => c.req.query(name)) }), privacy: listPrivacyReviews(db) }));
+  app.get('/api/world', c => c.json({ ...getWorld(db, 'maggie', { signalPage: signalOptions(name => c.req.query(name)) }), privacy: listPrivacyReviews(db), imagePrivacy: listImageReviews(db) }));
   app.get('/api/signals', c => {
     const page = selectSignalPage(db, signalOptions(name => c.req.query(name)));
     return c.json({ signals: page.ids.map(id => getObject(db, 'signal', id)!), signalPage: page.signalPage });

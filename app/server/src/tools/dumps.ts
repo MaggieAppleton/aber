@@ -5,6 +5,7 @@ import { define, idSchema, insert, row, target, update, result, normaliseUrl, en
 import { actorString } from './authority.js';
 import { getDump } from './queries.js';
 import { keepOriginal, isHeld } from './privacy.js';
+import { initialMediaState } from './image-privacy.js';
 import { snapshotSignal, clearSignalRelations, type SignalSnapshot } from './merges.js';
 export function previewDelete(ctx:ToolContext,id:string):Row {
  row(ctx,'dump',id);
@@ -21,10 +22,10 @@ function capture(ctx:ToolContext,i:Row):Row {
  // The raw text lives only in private_originals until the privacy check has run.
  if(text.trim())keepOriginal(ctx.db,{ownerId:ctx.ownerId,kind:'dump',id:dump.id,text,actor:actorString(ctx.actor),at:ctx.now});
  const attachments:Row[]=[...i.urls.map((url:string)=>({kind:'link',url})),...i.attachments];
- for(const media of i.media){const m=insert(ctx,'media',media);attachments.push({kind:media.mime.startsWith('audio/')?'audio':media.mime.startsWith('image/')?'image':'file',mediaId:m.id});}
+ for(const media of i.media){const m=insert(ctx,'media',{...media,privacy_state:initialMediaState(media.mime)});attachments.push({kind:media.mime.startsWith('audio/')?'audio':media.mime.startsWith('image/')?'image':'file',mediaId:m.id});}
  for(const [position,attachment] of attachments.entries()){
   let mediaId=attachment.mediaId;
-  if(attachment.media||attachment.path){const media=attachment.media??{id:attachment.id,path:attachment.path,mime:attachment.mime,bytes:attachment.bytes,sha256:attachment.sha256};if(!media.path||!media.mime||media.bytes==null||!media.sha256)throw new Error('A media attachment requires path, mime, bytes and sha256');mediaId=insert(ctx,'media',media).id;}
+  if(attachment.media||attachment.path){const media=attachment.media??{id:attachment.id,path:attachment.path,mime:attachment.mime,bytes:attachment.bytes,sha256:attachment.sha256};if(!media.path||!media.mime||media.bytes==null||!media.sha256)throw new Error('A media attachment requires path, mime, bytes and sha256');mediaId=insert(ctx,'media',{...media,privacy_state:initialMediaState(media.mime)}).id;}
   if(mediaId&&!ctx.db.prepare('SELECT 1 FROM media WHERE id=? AND owner_id=?').get(mediaId,ctx.ownerId))throw new Error('Media not found');
   if(attachment.kind==='link'&&!attachment.url)throw new Error('Link attachment requires URL');
   if(attachment.kind!=='link'&&!mediaId)throw new Error('File attachment requires media');

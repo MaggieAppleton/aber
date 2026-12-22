@@ -18,6 +18,7 @@ import { processingDecisions, processingRefusal, type SignalDecisions } from './
 import { normaliseUrl } from '../../tools/core.js';
 import { choiceFor } from '../models.js';
 import { ensureClean } from './privacy-gate.js';
+import { modelImages } from '../../tools/image-privacy.js';
 
 export interface ProcessOptions extends RunContext { provider?: ProviderName; model?: LanguageModel; processingDecisionModel?: LanguageModel; articleFetcher?: (url: string) => Promise<FetchedArticle | null> }
 
@@ -60,7 +61,7 @@ export async function processDump(db: AgentDatabase, layer: ToolLayer, dumpId: s
   };
   const messageContent: Extract<ModelMessage, { role: 'user' }>['content'] = [{ type: 'text', text: JSON.stringify(input) }];
   if (process.env.AGENT_MODE !== 'fake') {
-    for (const image of (dump.attachments ?? []).filter((item: Row) => item.kind === 'image').slice(0, 4)) {
+    for (const image of modelImages(dump.attachments ?? [])) {
       const directory = resolve(config.dataDir, 'media');
       const path = resolve(directory, image.path);
       if (!path.startsWith(`${directory}${sep}`)) throw new Error('Image path leaves the media directory');
