@@ -3,19 +3,19 @@ import { openai, anthropic } from './providers.js';
 import { scriptedModel } from './scripted-model.js';
 import type { AgentJob, ProviderName } from './types.js';
 
-export type ModelChoice = { provider: 'openai' | 'anthropic'; model: LanguageModel; inputPerMillion: number; outputPerMillion: number };
+export type ModelChoice = { provider: 'openai' | 'anthropic'; model: LanguageModel; inputPerMillion: number; outputPerMillion: number; reasoningEffort?: 'low' | 'medium' };
 
-const terra: ModelChoice = { provider: 'openai', model: openai.responses('gpt-6.1-terra'), inputPerMillion: 1, outputPerMillion: 5 };
+const sol = (reasoningEffort: 'low' | 'medium'): ModelChoice => ({ provider: 'openai', model: openai.responses('gpt-6.2-sol'), inputPerMillion: 2, outputPerMillion: 10, reasoningEffort });
 const luna: ModelChoice = { provider: 'openai', model: openai.responses('gpt-6-luna'), inputPerMillion: 0.1, outputPerMillion: 0.5 };
 const sonnet: ModelChoice = { provider: 'anthropic', model: anthropic('claude-sonnet-5-5'), inputPerMillion: 2, outputPerMillion: 10 };
 const haiku: ModelChoice = { provider: 'anthropic', model: anthropic('claude-haiku-5-5'), inputPerMillion: 0.1, outputPerMillion: 0.5 };
 
 export const models = {
-  process_dump: { primary: terra, alternative: sonnet },
+  process_dump: { primary: sol('medium'), alternative: sonnet },
   link_evidence: { primary: luna, alternative: haiku },
   tripwire: { primary: luna, alternative: haiku },
   near_dup: { primary: luna, alternative: haiku },
-  chat: { primary: terra, alternative: sonnet },
+  chat: { primary: sol('low'), alternative: sonnet },
 } satisfies Record<Exclude<AgentJob, 'transcribe'>, { primary: ModelChoice; alternative: ModelChoice }>;
 
 export const transcriptionModel = openai.transcription('gpt-transcribe');

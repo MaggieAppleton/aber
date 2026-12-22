@@ -48,7 +48,7 @@ it('records an asynchronous reply failure without losing completed provider usag
     await Promise.resolve(); throw new Error('Synthetic reply persistence failure');
   });
   await expect(result.text()).rejects.toThrow('Synthetic reply persistence failure');
-  expect(run()).toMatchObject({ status: 'failed', error: 'Error: Synthetic reply persistence failure', input_tokens: 120, output_tokens: 35, cost_usd: 0.000295 });
+  expect(run()).toMatchObject({ status: 'failed', error: 'Error: Synthetic reply persistence failure', input_tokens: 120, output_tokens: 35, cost_usd: 0.00059 });
   expect(replyCount()).toBe(0);
 });
 

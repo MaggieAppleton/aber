@@ -16,7 +16,7 @@ const scripts = new AsyncLocalStorage<Script>();
 const reservations = new WeakMap<AgentDatabase, number>();
 
 export function jevMode(job: JevJob): JevMode {
-  const value = process.env[`JEV_${job.toUpperCase()}_MODE`] ?? process.env.JEV_MODE ?? (job === 'near_dup' ? 'off' : 'on');
+  const value = process.env[`JEV_${job.toUpperCase()}_MODE`] ?? process.env.JEV_MODE ?? (job === 'near_dup' || job === 'process_dump' ? 'off' : 'on');
   if (value !== 'off' && value !== 'shadow' && value !== 'on') throw new Error(`Invalid Jev mode for ${job}: ${value}`);
   return value;
 }

@@ -65,7 +65,7 @@ it('settles live-model request usage under the shared limit and stops the next e
   const db = createDatabase(); migrate(db);
   vi.stubEnv('AGENT_MODE', 'live'); vi.stubEnv('DAILY_SPEND_CAP_USD', '5');
   try {
-    await withSpendBudget(0.03, async () => {
+    await withSpendBudget(0.06, async () => {
       await runAgent(db, {
         job: 'chat', promptVersion: 'budget-v1', system: 'Fixture', maxSteps: 1, maxInputTokens: 99_000,
         model: scriptedModel([{ text: 'Offline provider mock billed at configured prices.' }]), tools: () => ({}),

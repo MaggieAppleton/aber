@@ -383,7 +383,7 @@ The full plan is in [build-spec.md](build-spec.md).
 | Front end | React + Vite + TypeScript, lifting the jig components |
 | Server | Hono on Node 22+, SQLite (`better-sqlite3`) behind a typed tool layer; agents never touch the database directly |
 | Agents | Vercel AI SDK 7 (the open-source `ai` library, not Vercel hosting) inside the server. Provider objects always, never plain model strings. OpenAI by default, Claude configured as the alternative per job ([agent-architecture-research.md](agent-architecture-research.md)) |
-| Models | Transcription `gpt-transcribe`; processing and chat `gpt-6.1-terra`; evidence linking, tripwire and de-duplication (including the near-duplicate merge) `gpt-6-luna`; later jobs `gpt-6.1-sol`, batched overnight. Set per job in one config file |
+| Models | Transcription `gpt-transcribe`; processing (medium effort) and chat (low effort) `gpt-6.2-sol`; evidence linking, tripwire and de-duplication (including the near-duplicate merge) `gpt-6-luna`; later jobs `gpt-6.1-sol`, batched overnight. Set per job in one config file |
 | Background jobs | A `jobs` table in Aber's SQLite with a worker loop in the server. A crashed job restarts from the beginning; every agent write carries a `runId`, and a failed run's drafts and suggestions are cleared before the retry |
 | Processing runs | The `agent_runs` table (job, model, tokens, cost, status, timings). Not shown in the app |
 | Articles | Full fetched article text goes to the model for processing and evidence linking; stored as best effort, never depended on |

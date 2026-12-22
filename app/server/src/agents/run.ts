@@ -59,6 +59,9 @@ function openRun(db: AgentDatabase, spec: AgentSpec, input: unknown, ctx: RunCon
     || (provider !== 'fake' && provider !== pricing.provider))) throw new Error('Invalid agent model configuration or provider pricing');
   const model = spec.model ?? (process.env.AGENT_MODE !== 'fake' ? pricing?.model : undefined) ?? modelFor(spec.job, provider);
   if (typeof model === 'string') throw new Error('Agent models must be provider objects, never Gateway model strings');
+  // A borrowed model config carries its own effort; otherwise the job's own setting applies.
+  const reasoningEffort = provider === 'openai' ? (pricing ?? choiceFor(spec.job, provider)).reasoningEffort : undefined;
+  const providerOptions = { openai: { store: false, ...(reasoningEffort ? { reasoningEffort } : {}) } };
   const tools = spec.tools(runId);
   db.prepare('INSERT INTO agent_runs (id,job_id,job,attempt,provider,model,prompt_version,status,started_at,trace_json,cost_usd) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .run(runId, ctx.jobId ?? null, spec.job, ctx.attempt ?? 1, provider, modelId(model), spec.promptVersion, 'running', now().toISOString(), '[]', 0);
@@ -109,7 +112,7 @@ function openRun(db: AgentDatabase, spec: AgentSpec, input: unknown, ctx: RunCon
     }
   };
   try { prepare(input); } catch (error) { fail(error); throw error; }
-  return { runId, model, tools, step, prepare, snapshot, persist, fail, now, isRunning: () => !terminal };
+  return { runId, model, tools, providerOptions, step, prepare, snapshot, persist, fail, now, isRunning: () => !terminal };
 }
 
 export async function runAgent(db: AgentDatabase, spec: AgentSpec, input: AgentInput, ctx: RunContext = {}): Promise<RunResult> {
@@ -117,7 +120,7 @@ export async function runAgent(db: AgentDatabase, spec: AgentSpec, input: AgentI
   try {
     const result = await generateText({
       model: run.model, system: spec.system, ...input, tools: run.tools,
-      providerOptions: { openai: { store: false } },
+      providerOptions: run.providerOptions,
       stopWhen: stepCountIs(spec.maxSteps), maxOutputTokens: spec.maxOutputTokens ?? 4000, maxRetries: 0, abortSignal: ctx.signal,
       toolCallConcurrency: 1,
       prepareStep: ({ messages }) => { const projected = projectToolMessages(messages); run.prepare(projected, true); return { messages: projected }; },
@@ -134,7 +137,7 @@ export async function streamAgent(db: AgentDatabase, spec: AgentSpec, input: Cha
     const messages = await convertToModelMessages(input.messages, { tools: run.tools, ignoreIncompleteToolCalls: true });
     const result = streamText({
       model: run.model, system: spec.system, messages, tools: run.tools,
-      providerOptions: { openai: { store: false } },
+      providerOptions: run.providerOptions,
       stopWhen: stepCountIs(spec.maxSteps), maxOutputTokens: spec.maxOutputTokens ?? 4000, maxRetries: 0, abortSignal: ctx.signal,
       toolCallConcurrency: 1,
       prepareStep: ({ messages: current }) => { const projected = projectToolMessages(current); run.prepare(projected, true); return { messages: projected }; },

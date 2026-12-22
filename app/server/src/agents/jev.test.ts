@@ -24,11 +24,11 @@ it('honors explicit off and validates job-specific modes and pinned models', asy
   await expect(askJev(db, 'tripwire', request)).rejects.toThrow('pinned version');
 });
 
-it('enables the four approved jobs by default, keeps duplicates off and preserves overrides', () => {
+it('enables evidence, tripwire and chat by default, keeps duplicates and processing off and preserves overrides', () => {
   vi.stubEnv('JEV_MODE', undefined);
   for (const job of ['link_evidence', 'tripwire', 'process_dump', 'chat', 'near_dup'] as const) {
     vi.stubEnv(`JEV_${job.toUpperCase()}_MODE`, undefined);
-    expect(jevMode(job)).toBe(job === 'near_dup' ? 'off' : 'on');
+    expect(jevMode(job)).toBe(job === 'near_dup' || job === 'process_dump' ? 'off' : 'on');
   }
   vi.stubEnv('JEV_MODE', 'off');
   expect(jevMode('process_dump')).toBe('off');
