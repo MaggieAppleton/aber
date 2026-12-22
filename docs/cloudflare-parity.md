@@ -43,7 +43,7 @@ Node pins each connection to the address it checked. The Worker runtime ignores 
 | Request body cap: Node allows 250 MB on `/api/*`; Cloudflare allows 100 MB per request | Files over 100 MB must use the staged upload (`/api/uploads`) | by design; check with a 60 to 90 MB file |
 | Live events (`/api/events/stream`) use a different mechanism | same events, possibly different timing | acceptable; not seen in the walk |
 | Display and model copies of images are regenerated | not byte-identical to Node's | by design |
-| HEIC photos above about 20 megapixels are refused with a clear message | Node converts these | open; real photos to check |
+| HEIC photos: tiled ones (every iPhone photo above 12 MP) convert up to 64 MP one tile at a time; an untiled HEIC above 20 MP, or any file above 32 MB, is refused with a clear message | Node accepts 64 MP | converted and tested at 24 MP and 48 MP in workerd; **real iPhone 24 MP and 48 MP photos to check against the real memory limit** |
 | Audio over 24 MB is cut at quiet points then transcribed in pieces; unsupported formats fail clearly | Node uses ffmpeg | **unproven beyond 5 minutes**: real check with a 15-minute note |
 | Link-preview cache is per isolate | a repeat may refetch | harmless |
 | Connection pinning for fetches (above) | weaker in principle than Node | mitigated by the three layers; real-account check with a blocked address |

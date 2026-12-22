@@ -6,8 +6,8 @@ import { media, keyOf } from '../src/media/bucket.js';
 const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'heif', 'avif']);
 const isHeif = (b: Uint8Array) => b.length > 12 && String.fromCharCode(b[4]!, b[5]!, b[6]!, b[7]!) === 'ftyp' && HEIF_BRANDS.has(String.fromCharCode(b[8]!, b[9]!, b[10]!, b[11]!));
 const isModelFormat = (b: Uint8Array) => (b[0] === 0xff && b[1] === 0xd8) || (b[0] === 0x89 && b[1] === 0x50) || (b[0] === 0x47 && b[1] === 0x49) || (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57);
-// A phone HEIC is a few MB to about 15 MB; this bounds memory before the decoder sees the bytes.
-const MAX_HEIF_BYTES = 40_000_000;
+// A 48 MP iPhone HEIC is 8-20 MB. The file is held twice (here and inside the decoder), so this bounds memory before the decoder sees the bytes.
+const MAX_HEIF_BYTES = 32_000_000;
 
 async function bytesOf(path: string): Promise<{ key: string; bytes: Uint8Array }> {
   const key = keyOf(path);

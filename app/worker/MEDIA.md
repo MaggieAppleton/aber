@@ -11,7 +11,7 @@ Voice notes, photos and files are stored untouched in R2 (binding `MEDIA`, bucke
 `GET /media/:id` supports `Range`, and `?original`. HEIC/HEIF are shown as a JPEG display copy made on first request (`<path>.display.jpg`).
 
 ## Models
-- Images: JPEG, PNG, WebP and GIF go through as they are. HEIC/HEIF are decoded with libheif (WASM, LGPL-3.0) to a 1600px JPEG (`<path>.model.jpg`). Photos above 20 megapixels are refused with a clear job error; the original is kept.
+- Images: JPEG, PNG, WebP and GIF go through as they are. HEIC/HEIF are decoded with libheif (WASM, LGPL-3.0) to a 1600px JPEG (`<path>.model.jpg`). Photos built from tiles (every iPhone photo above 12 MP, including 24 MP at 5712x4284 and 48 MP at 8064x6048) are decoded one 512 px tile at a time and shrunk as they go, so memory stays small whatever the size, up to 64 megapixels like the Node app. A HEIC that is not tiled is decoded whole and refused above 20 megapixels, and files above 32 MB are refused, each with a clear job error; the original is always kept.
 - Audio: files up to 24 MB are sent whole. Longer m4a/mp4, fragmented mp4, webm, mp3, wav, ogg/opus and flac are cut in the Worker at the quietest frame near each target (no re-encode), so words are not clipped. Other formats over 24 MB fail the transcribe job with a clear message; the original is kept.
 
 ## Tests

@@ -8,6 +8,10 @@ import { splitAudio, sniffAudio, UnsupportedAudioError } from '../src/media/spli
 import { multipartParts } from '../src/media/multipart.js';
 import tiled from '../../server/src/agents/fixtures/tiled-rotated.heic?bytes';
 import bigPhoto from './fixtures/big-photo.heic?bytes';
+import photo24 from './fixtures/photo-24mp.heic?bytes';
+import photo48 from './fixtures/photo-48mp.heic?bytes';
+import { imageForModel } from '../shim/app-image-input.js';
+import { bindMedia } from '../src/media/bucket.js';
 import m4a from './fixtures/audio.m4a?bytes';
 import fragmented from './fixtures/audio-fragmented.m4a?bytes';
 import webm from './fixtures/audio.webm?bytes';
@@ -34,6 +38,23 @@ describe('HEIC to JPEG in WebAssembly', () => {
     expect([out.sourceWidth, out.sourceHeight]).toEqual([4000, 3000]);
     expect([out.width, out.height]).toEqual([1600, 1200]);
   });
+  // iPhone sizes: 24 MP is 5712x4284 and 48 MP is 8064x6048, both 512 px tile grids with a red block in the stored top-left corner.
+  // The 48 MP fixture is stored landscape and marked rotated like a portrait shot, so it shows as 6048x8064 with the red block top-right.
+  for (const [name, bytes, w, h, rotated] of [['24 MP', photo24, 5712, 4284, false], ['48 MP portrait', photo48, 6048, 8064, true]] as const) {
+    it(`converts a ${name} iPhone photo within the Worker's memory`, () => {
+      const out = heicToJpeg(bytes, 2560);
+      expect([out.sourceWidth, out.sourceHeight]).toEqual([w, h]);
+      expect(Math.max(out.width, out.height)).toBe(2560);
+      expect(out.height).toBe(Math.round(h * out.width / w));
+      const image = jpeg.decode(out.jpeg, { useTArray: true });
+      const red = rotated ? [image.width - 20, 20] as const : [20, 20] as const;
+      const other = rotated ? [20, 20] as const : [image.width - 20, image.height - 20] as const;
+      expect(near(pixel(image, red[0], red[1]), [255, 0, 0])).toBe(true);
+      expect(near(pixel(image, other[0], other[1]), [255, 0, 0])).toBe(false);
+      console.log(`${name}: peak WebAssembly memory ${(out.peakWasmBytes / 1048576).toFixed(1)} MiB`);
+      expect(out.peakWasmBytes).toBeLessThan(48 * 1048576);
+    });
+  }
   it('refuses garbage clearly', () => { expect(() => heicToJpeg(new Uint8Array(100), 1600)).toThrow(); });
 });
 
@@ -167,4 +188,29 @@ describe('media routes', () => {
     expect(new Uint8Array(await original.arrayBuffer())).toEqual(tiled);
     expect(await (bindings as unknown as Env).MEDIA!.head(`media/${stored.path}.display.jpg`)).not.toBeNull(); // kept for next time
   });
+
+  for (const [name, bytes] of [['24 MP', photo24], ['48 MP', photo48]] as const) {
+    it(`keeps, shows and feeds the model a ${name} HEIC from the browser and the Shortcut`, async () => {
+      const cookie = await login();
+      const { id, complete } = await stage(cookie, 'IMG_BIG.HEIC', '', bytes);
+      expect(complete.status).toBe(200);
+      const row = await SELF.fetch('http://localhost/api/media', { method: 'POST', headers: { cookie, ...json }, body: JSON.stringify({ upload: id }) });
+      expect(row.status).toBe(201);
+      const stored = await row.json() as { path: string };
+      const form = new FormData(); form.set('text', 'big'); form.set('from', 'shortcut'); form.append('files', new File([bytes as unknown as BlobPart], 'IMG_BIG.HEIC', { type: 'image/heic' }));
+      const sent = await SELF.fetch('http://localhost/api/dumps', { method: 'POST', headers: { authorization: 'Bearer test-capture-token-00000000000003' }, body: form });
+      expect(sent.status).toBe(201);
+      const dump = await (await SELF.fetch(`http://localhost/api/dumps/${((await sent.json()) as { id: string }).id}`, { headers: { cookie } })).json() as any;
+      for (const mediaId of [id, dump.attachments[0].mediaId]) {
+        const shown = await SELF.fetch(`http://localhost/media/${mediaId}`, { headers: { cookie } });
+        expect(shown.headers.get('content-type')).toBe('image/jpeg');
+        expect(Math.max(jpeg.decode(new Uint8Array(await shown.arrayBuffer()), { useTArray: true }).height, 0)).toBeGreaterThan(1900);
+        const original = await SELF.fetch(`http://localhost/media/${mediaId}?original`, { headers: { cookie } });
+        expect(new Uint8Array(await original.arrayBuffer())).toEqual(bytes);
+      }
+      bindMedia((bindings as unknown as Env).MEDIA);
+      const model = jpeg.decode(await imageForModel(`/r2/media/${stored.path}`), { useTArray: true });
+      expect(Math.max(model.width, model.height)).toBe(1600);
+    });
+  }
 });

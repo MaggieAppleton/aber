@@ -8,8 +8,12 @@ bottom-right on beige, so tests can check both completeness and orientation.
 """
 import os, struct, subprocess, sys, tempfile
 
+# Usage: make-tiled-heic.py [out [width height [angle]]]. With a size, the grid is as many 512 tiles as it takes (an iPhone's layout).
 TILE, COLS, ROWS, WIDTH, HEIGHT, ANGLE = 512, 6, 3, 3000, 1500, 3
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tiled-rotated.heic')
+if len(sys.argv) > 3:
+    WIDTH, HEIGHT, ANGLE = int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]) if len(sys.argv) > 4 else 0
+    COLS, ROWS = -(-WIDTH // TILE), -(-HEIGHT // TILE)
 
 def box(kind, payload): return struct.pack('>I4s', 8 + len(payload), kind) + payload
 def full(kind, payload, version=0, flags=0): return box(kind, struct.pack('>I', version << 24 | flags) + payload)

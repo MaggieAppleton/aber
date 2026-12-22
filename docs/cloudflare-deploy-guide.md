@@ -31,7 +31,16 @@ The free plan is too small (it caps how long a job may run and how much storage 
 2. Left menu: **Workers & Pages**, then **Plans**, then choose **Workers Paid** ($5 a month, plus small usage charges; Aber's own use is a few cents a month). Add a card.
 3. Left menu: **R2 Object Storage**, then **Subscribe** (it asks for a card, the free allowance is 10 GB, far more than Aber's 21 MB of media today).
 
-## 2. Sign in from the terminal (You)
+## 2. Install the tools, then sign in from the terminal (You)
+
+Install the exact pinned versions first, so `npx wrangler` uses the Wrangler this repo was tested with instead of downloading whatever is newest:
+
+```
+npm ci
+npx wrangler --version
+```
+
+It should print `4.173.1`. Then sign in:
 
 ```
 npx wrangler login
@@ -149,7 +158,7 @@ npx wrangler secret delete AGENT_MODE -c worker/wrangler.jsonc
 
 1. **A full 15-minute voice note.** Your notes run 1 to 15 minutes, but nothing longer than about 5 minutes has ever been transcribed in the trials. Record a made-up 15-minute note (read an article aloud). Send it through the Shortcut or the app. Expected: a transcript with the beginning, middle and end all there, in order, with no missing stretch around the seams (the Worker cuts long audio at quiet points). The cost at the trial rate is about 7 cents. Also check how long it took and that the dump status ends as done and not failed. Try a 5-minute and a 1-minute note too.
 2. **A big file.** Upload a 60 to 90 MB video or audio file. Cloudflare refuses anything over 100 MB in one request; Aber uses a staged upload for large files, which should show as normal.
-3. **A big HEIC iPhone photo** (above 20 megapixels is refused with a clear message; below it must show correctly).
+3. **Big HEIC iPhone photos, from a real iPhone.** Take one at 24 MP (the default on iPhone 15 and later) and one at 48 MP (Settings, Camera, Formats, turn on HEIF Max), both landscape and portrait. Send each through the app (the browser upload) and through the Shortcut. Expected: each shows upright with the right colours, opening `/media/<id>?original` gives back the untouched file, and asking the model about it describes it. Watch the Worker's logs and the dashboard for "exceeded memory" or a CPU-time error: the conversion was measured on a laptop, never against the real 128 MB limit, and a 48 MP photo takes a few seconds of CPU.
 4. **A link.** Dump a real article URL. The title and text should be fetched. Then try a link to an address that must be refused (for example `http://169.254.169.254/`); it must fail, not fetch.
 5. **Login on every route.** Without signing in, open `/`, `/api/world`, `/api/dumps`, and `/media/<any id>`: all must say 401 or ask you to sign in.
 6. **Time zone.** A note you made at, say, 9:30 shows as 09:30.
