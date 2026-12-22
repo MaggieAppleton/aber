@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { passPrivacy } from '../../tools/privacy-test-support.js';
 import { createDatabase, migrate, type Database } from '../../db/index.js';
 import { createTools } from '../../tools/index.js';
 import { fakeChoice, withJevScript, type JevRequest } from '../jev.js';
@@ -29,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(() => { db.close(); vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
-const capture = (text = `${gist}.`, urls: string[] = []) => tools.call('captureDump', { text, urls }, person);
+const capture = (text = `${gist}.`, urls: string[] = []) => { const dump = tools.call('captureDump', { text, urls }, person); passPrivacy(db, dump.id); return { ...dump, text }; };
 const theme = (name: string) => tools.call('writeTheme', { name }, person);
 const signalCall = (dumpId: string, value = gist, sources = [{ ownObservation: true }]): ScriptStep => ({
   calls: [{ toolName: 'createSignal', input: { dumpId, gist: value, sources } }],

@@ -7,6 +7,7 @@ import { resolve, sep } from 'node:path';
 import type Database from 'better-sqlite3';
 import { z } from 'zod';
 import { config, appDir } from '../config.js';
+import { withOriginals, listPrivacyReviews } from '../tools/privacy.js';
 import { getWorld, getObject, getDump, listDumps } from '../tools/queries.js';
 import { selectSignalPage } from '../tools/signals-page.js';
 import { captureHandler, type ToolRegistry } from './capture.js';
@@ -54,13 +55,13 @@ export function createApp(db: Database.Database, tools: ToolRegistry, options: O
   });
   app.post('/api/dumps', captureHandler(db, tools, dataDir));
   app.post('/api/media', mediaUploadHandler(tools, dataDir));
-  app.get('/api/dumps', c => c.json(listDumps(db, c.req.query('bin') === '1')));
+  app.get('/api/dumps', c => c.json(withOriginals(db, listDumps(db, c.req.query('bin') === '1'))));
   app.get('/api/dumps/:id', c => {
     const dump = getDump(db, c.req.param('id'));
-    return dump ? c.json(dump) : c.json({ error: 'Dump not found' }, 404);
+    return dump ? c.json(withOriginals(db, [dump])[0]) : c.json({ error: 'Dump not found' }, 404);
   });
   const signalOptions = (query: (name: string) => string | undefined) => ({ cursor: query('cursor'), limit: query('limit') });
-  app.get('/api/world', c => c.json(getWorld(db, 'maggie', { signalPage: signalOptions(name => c.req.query(name)) })));
+  app.get('/api/world', c => c.json({ ...getWorld(db, 'maggie', { signalPage: signalOptions(name => c.req.query(name)) }), privacy: listPrivacyReviews(db) }));
   app.get('/api/signals', c => {
     const page = selectSignalPage(db, signalOptions(name => c.req.query(name)));
     return c.json({ signals: page.ids.map(id => getObject(db, 'signal', id)!), signalPage: page.signalPage });

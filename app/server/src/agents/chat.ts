@@ -1,3 +1,4 @@
+import { ensureClean } from './jobs/privacy-gate.js';
 import { validateUIMessages, type UIMessage } from 'ai';
 import { streamAgent } from './run.js';
 import { agentTools } from './tools.js';
@@ -39,14 +40,21 @@ export async function createChatResponse(db: AgentDatabase, tools: ToolLayer, ra
   await validateUIMessages({ messages: body.messages });
   const latest = [...body.messages].reverse().find(message => message.role === 'user');
   if (!latest) throw new Error('Chat needs a user message');
-  const text = latest.parts.filter(part => part.type === 'text').map(part => part.text).join('\n');
+  let text = latest.parts.filter(part => part.type === 'text').map(part => part.text).join('\n');
   const context = (body.context ?? []).map(item => ({ kind: item.kind, id: item.id ?? item.kind, label: item.label }));
   let dumpId = body.dumpId;
   if (!dumpId) {
     const urls = [...new Set(text.match(/https?:\/\/[^\s<>]+/g) ?? [])].map(value => value.replace(/[),.;!?]+$/, ''));
     const captured = await tools.call('captureDump', { text, urls, context, attachments: body.attachments ?? [], from: 'column' }, { kind: 'person', id: 'maggie' }) as { id: string };
     dumpId = captured.id;
-  }
+    // The model only ever sees the cleaned copy of what was just typed. Earlier turns are as they were sent.
+    if (await ensureClean(db, dumpId, ctx) === 'held') throw new Error('This message is held for a privacy review in the Briefing');
+    const cleaned = (await readTool<Row>(tools, 'getDump', { id: dumpId }, 'chat')).text as string;
+    if (cleaned !== text) {
+      text = cleaned;
+      latest.parts = [{ type: 'text', text: cleaned }, ...latest.parts.filter(part => part.type !== 'text')];
+    }
+  } else if (await ensureClean(db, dumpId, ctx) === 'held') throw new Error('This message is held for a privacy review in the Briefing');
   const dump = await readTool<Row | null>(tools, 'getDump', { id: dumpId }, 'chat');
   if (!dump || dump.deleted_at || dump.deletedAt) throw new Error('Chat dump not found');
   const activeContext = body.context === undefined ? dump.context ?? [] : context;

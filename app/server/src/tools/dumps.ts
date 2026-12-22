@@ -4,6 +4,7 @@ import { CaptureDumpSchema } from '../../../shared/src/index.js';
 import { define, idSchema, insert, row, target, update, result, normaliseUrl, enqueue, parse, type Row, type ToolContext } from './core.js';
 import { actorString } from './authority.js';
 import { getDump } from './queries.js';
+import { keepOriginal, isHeld } from './privacy.js';
 import { snapshotSignal, clearSignalRelations, type SignalSnapshot } from './merges.js';
 export function previewDelete(ctx:ToolContext,id:string):Row {
  row(ctx,'dump',id);
@@ -16,7 +17,9 @@ function capture(ctx:ToolContext,i:Row):Row {
  if(i.idempotencyKey){const prior=ctx.db.prepare('SELECT id FROM dumps WHERE idempotency_key=? AND owner_id=?').get(i.idempotencyKey,ctx.ownerId) as Row|undefined;if(prior){ctx.noEvent=true;return getDump(ctx.db,prior.id,ctx.ownerId)!;}}
  // AMBIGUITY: text and note are separate capture fields, but the schema has one verbatim text field; join both with one newline when both exist.
  const text=[i.text,i.note].filter((v:string|undefined)=>v!==undefined&&v!=='').join('\n');
- const dump=insert(ctx,'dumps',{text,captured_at:ctx.now,captured_from:i.from,captured_via:i.via,context_json:i.context?JSON.stringify(i.context):null,is_ask:text.includes('?')?1:0,status:'received',idempotency_key:i.idempotencyKey});ctx.dumpId=dump.id;
+ const dump=insert(ctx,'dumps',{text:'',privacy_state:text.trim()?'pending':'clean',captured_at:ctx.now,captured_from:i.from,captured_via:i.via,context_json:i.context?JSON.stringify(i.context):null,is_ask:text.includes('?')?1:0,status:'received',idempotency_key:i.idempotencyKey});ctx.dumpId=dump.id;
+ // The raw text lives only in private_originals until the privacy check has run.
+ if(text.trim())keepOriginal(ctx.db,{ownerId:ctx.ownerId,kind:'dump',id:dump.id,text,actor:actorString(ctx.actor),at:ctx.now});
  const attachments:Row[]=[...i.urls.map((url:string)=>({kind:'link',url})),...i.attachments];
  for(const media of i.media){const m=insert(ctx,'media',media);attachments.push({kind:media.mime.startsWith('audio/')?'audio':media.mime.startsWith('image/')?'image':'file',mediaId:m.id});}
  for(const [position,attachment] of attachments.entries()){
@@ -123,6 +126,7 @@ export const dumpTools={
  }),
  retryDump:define(idSchema,'person',(ctx,i)=>{
   const dump=target(ctx,'dump',i.id);if(dump.deleted_at)throw new Error('Restore the dump before retrying');
+  if(isHeld(ctx.db,i.id))throw new Error('Review the privacy check in the Briefing first');
   const jobs=(ctx.db.prepare('SELECT * FROM jobs WHERE owner_id=? ORDER BY created_at,rowid').all(ctx.ownerId) as Row[]).filter(j=>parse<Row>(j.payload_json,{}).dumpId===i.id);
   const retryable=jobs.filter(job=>job.status==='failed'||(job.status==='queued'&&job.error));
   for(const job of retryable)ctx.db.prepare("UPDATE jobs SET status='queued',attempts=0,run_after=?,locked_at=NULL,error=NULL WHERE id=?").run(ctx.now,job.id);
@@ -143,15 +147,18 @@ export function updateDumpStatus(db:Database,input:{id:string;status:string;erro
   insert(ctx,'events',{at,actor,tool:'updateDumpStatus',object_kind:'dump',object_id:input.id,before_json:JSON.stringify(before),after_json:JSON.stringify(after),dump_id:input.id,run_id:input.runId??null});return after;
  })();
 }
-export function saveTranscript(db:Database,input:{dumpId:string;mediaId:string;text:string;provider:string;model:string;runId?:string}):void {
+export function saveTranscript(db:Database,input:{dumpId:string;mediaId:string;text:string;provider:string;model:string;runId?:string;checked?:boolean}):void {
  db.transaction(()=>{
   const dump=db.prepare('SELECT * FROM dumps WHERE id=?').get(input.dumpId) as Row|undefined;if(!dump)throw new Error('Dump not found');
   const at=new Date().toISOString();const actor=input.runId?`agent:transcribe:${input.runId}`:'system:transcribe';
   const ctx:ToolContext={db,actor:{kind:'person',id:'maggie'},ownerId:dump.owner_id,now:at,tool:'saveTranscript'};
   const before=db.prepare('SELECT * FROM transcripts WHERE dump_id=? AND media_id=?').get(input.dumpId,input.mediaId);
-  if(before)db.prepare('UPDATE transcripts SET text=?,provider=?,model=?,updated_at=?,updated_by=?,run_id=? WHERE dump_id=? AND media_id=?').run(input.text,input.provider,input.model,at,actor,input.runId??null,input.dumpId,input.mediaId);
-  else insert(ctx,'transcripts',{dump_id:input.dumpId,media_id:input.mediaId,text:input.text,provider:input.provider,model:input.model,created_by:actor,updated_by:actor,run_id:input.runId??null});
-  insert(ctx,'events',{at,actor,tool:'saveTranscript',object_kind:'dump',object_id:input.dumpId,before_json:JSON.stringify(before??null),after_json:JSON.stringify(input),dump_id:input.dumpId,run_id:input.runId??null});
+  // Transcribed speech is new text too: the raw words stay private until checked.
+  const held=!input.checked&&input.text.trim()!=='';const stored=held?'':input.text;const state=held?'pending':'clean';
+  if(before)db.prepare('UPDATE transcripts SET text=?,provider=?,model=?,updated_at=?,updated_by=?,run_id=?,privacy_state=? WHERE dump_id=? AND media_id=?').run(stored,input.provider,input.model,at,actor,input.runId??null,state,input.dumpId,input.mediaId);
+  else insert(ctx,'transcripts',{dump_id:input.dumpId,media_id:input.mediaId,text:stored,privacy_state:state,provider:input.provider,model:input.model,created_by:actor,updated_by:actor,run_id:input.runId??null});
+  if(held){db.prepare('DELETE FROM private_originals WHERE owner_id=? AND object_kind=? AND object_id=?').run(dump.owner_id,'transcript',`${input.dumpId}:${input.mediaId}`);keepOriginal(db,{ownerId:dump.owner_id,kind:'transcript',id:`${input.dumpId}:${input.mediaId}`,text:input.text,actor,at});}
+  insert(ctx,'events',{at,actor,tool:'saveTranscript',object_kind:'dump',object_id:input.dumpId,before_json:JSON.stringify(before??null),after_json:JSON.stringify({...input,text:stored}),dump_id:input.dumpId,run_id:input.runId??null});
  })();
 }
 export function purgeBin(db:Database,now=new Date().toISOString()):{dumps:number;media:string[];paths:string[]} {

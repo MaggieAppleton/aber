@@ -3,7 +3,7 @@ import type { LanguageModel, ModelMessage, Tool, UIMessage } from 'ai';
 import type { z } from 'zod';
 import type { ModelChoice } from './models.js';
 
-export type AgentJob = 'transcribe' | 'process_dump' | 'link_evidence' | 'tripwire' | 'near_dup' | 'chat';
+export type AgentJob = 'transcribe' | 'process_dump' | 'link_evidence' | 'tripwire' | 'near_dup' | 'chat' | 'sanitise_dump';
 export type ProviderName = 'openai' | 'anthropic' | 'fake';
 export type AgentActor = { kind: 'agent'; job: string; runId: string; dumpId?: string };
 export type AgentDatabase = Database.Database;

@@ -1,4 +1,5 @@
 import { wrapLanguageModel, type LanguageModel } from 'ai';
+import { passPrivacy } from '../server/src/tools/privacy-test-support.js';
 import { createDatabase, type Database } from '../server/src/db/index.js';
 import { seed } from '../server/src/seed.js';
 import { createTools } from '../server/src/tools/index.js';
@@ -37,7 +38,7 @@ export async function evaluateProcessing(fixture: ProcessingFixture, provider: P
     let setupSignalId: string | undefined;
     if (fixture.setup) {
       db.prepare("INSERT INTO agent_runs(id,job,provider,model,prompt_version,status,started_at) VALUES('fixture-setup','process_dump','synthetic','fixture','v2','done',?)").run(new Date().toISOString());
-      const prior = tools.call('captureDump', { text: 'Synthetic independent fixture setup.' }, person);
+      const prior = tools.call('captureDump', { text: 'Synthetic independent fixture setup.' }, person); passPrivacy(db, prior.id);
       const actor = { kind: 'agent' as const, job: 'process_dump', runId: 'fixture-setup' };
       const signal = tools.call('createSignal', { dumpId: prior.id, gist: fixture.setup.gist, sources: [{ url: fixture.setup.url }] }, actor);
       tools.call('fileSignal', { signalId: signal.id, themeId: 'memory' }, actor);
@@ -45,8 +46,8 @@ export async function evaluateProcessing(fixture: ProcessingFixture, provider: P
     }
     const heldBefore = heldSnapshot(db);
     const capture = { text: fixture.text, urls: fixture.urls, ...(fixture.transcript ? { media: [{ id: 'eval-voice-media', path: 'eval-only-not-playable.wav', mime: 'audio/wav', bytes: 0, sha256: options.configuredPipeline ? 'local-transcript-no-audio' : 'synthetic-transcript-no-audio' }] } : {}) };
-    const dump = tools.call('captureDump', capture, person);
-    if (fixture.transcript) saveTranscript(db, { dumpId: dump.id, mediaId: 'eval-voice-media', text: fixture.transcript, provider: options.configuredPipeline ? 'local-input' : 'synthetic', model: 'authored-transcript-v2' });
+    const dump = tools.call('captureDump', capture, person); passPrivacy(db, dump.id);
+    if (fixture.transcript) saveTranscript(db, { dumpId: dump.id, mediaId: 'eval-voice-media', text: fixture.transcript, provider: options.configuredPipeline ? 'local-input' : 'synthetic', model: 'authored-transcript-v2', checked: true });
     let providerInput = '';
     const underlying = options.model ?? (provider === 'fake' && !options.configuredPipeline
       ? processingReplay(fixture, dump.id, setupSignalId) : choiceFor('process_dump', provider).model);

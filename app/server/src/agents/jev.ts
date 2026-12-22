@@ -105,6 +105,8 @@ export function recordJevPolicy(db: AgentDatabase, runId: string, policy: Record
 
 export async function askJev<Q extends Questions>(db: AgentDatabase, job: JevJob, request: {
   state: SystemOneRequest<Q>['state']; questions: Q; questionVersion: string; policyVersion: string;
+  /** Keep the state out of the stored run trace, for text that must not outlive its check. */
+  withholdState?: boolean;
 }, ctx: RunContext = {}): Promise<JevResult<Q>> {
   const model = process.env.JEV_MODEL ?? JEV_MODEL;
   if (!/^jev-\d+\.\d+\.\d+$/.test(model)) throw new Error('JEV_MODEL must be a pinned version, not a moving alias');
@@ -120,7 +122,7 @@ export async function askJev<Q extends Questions>(db: AgentDatabase, job: JevJob
   try {
     return await recordedAdapter(db, job, model, ctx, async (report, runId) => {
       const started = performance.now();
-      const metadata = { type: 'jev', mode: jevMode(job), questionVersion: request.questionVersion, policyVersion: request.policyVersion, requestedModel: model, state: input.state, questions: input.questions };
+      const metadata = { type: 'jev', mode: jevMode(job), questionVersion: request.questionVersion, policyVersion: request.policyVersion, requestedModel: model, state: request.withholdState ? '[withheld]' : input.state, questions: input.questions };
       report({ trace: [metadata] });
       ctx.signal?.throwIfAborted();
       const raw: unknown = fake

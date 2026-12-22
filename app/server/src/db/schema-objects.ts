@@ -34,6 +34,7 @@ export const dumps = sqliteTable('dumps', {
   idempotency_key: text('idempotency_key'),
   deleted_at: text('deleted_at'),
   purge_after: text('purge_after'),
+  privacy_state: text('privacy_state').notNull(),
   created_at: text('created_at').notNull(),
   created_by: text('created_by').notNull(),
   updated_at: text('updated_at').notNull(),
@@ -80,7 +81,8 @@ export const transcripts = sqliteTable('transcripts', {
   created_by: text('created_by').notNull(),
   updated_at: text('updated_at').notNull(),
   updated_by: text('updated_by').notNull(),
-  run_id: text('run_id')
+  run_id: text('run_id'),
+  privacy_state: text('privacy_state').notNull()
 }, (t) => [primaryKey({ columns: [t.dump_id, t.media_id] })]);
 
 export const replies = sqliteTable('replies', {

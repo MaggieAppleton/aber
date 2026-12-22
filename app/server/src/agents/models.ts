@@ -16,6 +16,7 @@ export const models = {
   tripwire: { primary: luna, alternative: haiku },
   near_dup: { primary: luna, alternative: haiku },
   chat: { primary: sol('low'), alternative: sonnet },
+  sanitise_dump: { primary: luna, alternative: haiku },
 } satisfies Record<Exclude<AgentJob, 'transcribe'>, { primary: ModelChoice; alternative: ModelChoice }>;
 
 export const transcriptionModel = openai.transcription('gpt-transcribe');

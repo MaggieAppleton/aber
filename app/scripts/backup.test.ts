@@ -1,4 +1,5 @@
 import { it, expect } from 'vitest';
+import { passPrivacy } from '../server/src/tools/privacy-test-support.js';
 import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
@@ -13,6 +14,7 @@ it('backs up the latest committed dump and media into an independent database', 
   const db = createDatabase(resolve(data, 'aber.db')); migrate(db);
   db.prepare('INSERT OR IGNORE INTO people(id,name,created_at) VALUES(?,?,?)').run('maggie', 'Maggie', new Date().toISOString());
   const dump = createTools(db).call('captureDump', { text: 'The latest observation' }, { kind: 'person', id: 'maggie' }) as { id: string };
+  passPrivacy(db, dump.id);
   await writeFile(resolve(data, 'media', 'sample.txt'), 'test media');
   try {
     const destination = await backup(data, resolve(directory, 'backup'));

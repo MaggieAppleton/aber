@@ -27,7 +27,8 @@ describe('capture HTTP boundary', () => {
     expect(response.status).toBe(201);
     expect(performance.now() - started).toBeLessThan(1000);
     const dump = await response.json();
-    expect(db.prepare('SELECT text FROM dumps WHERE id=?').get(dump.id)).toEqual({ text });
+    expect(db.prepare('SELECT text FROM dumps WHERE id=?').get(dump.id)).toEqual({ text: '' });
+    expect(db.prepare("SELECT text FROM private_originals WHERE object_id=?").get(dump.id)).toEqual({ text });
     expect(db.prepare('SELECT url_normalised FROM dump_attachments WHERE dump_id=?').get(dump.id)).toEqual({ url_normalised: 'https://x.com/test/status/123' });
     const repeat = await app.request('/api/dumps', post({ text: 'different input' }, { 'Idempotency-Key': 'repeat-me' }));
     expect((await repeat.json()).id).toBe(dump.id);

@@ -17,10 +17,12 @@ import { readTool, compactTheory, compactSignal, signalCandidates, type Row } fr
 import { processingDecisions, processingRefusal, type SignalDecisions } from './process-decisions.js';
 import { normaliseUrl } from '../../tools/core.js';
 import { choiceFor } from '../models.js';
+import { ensureClean } from './privacy-gate.js';
 
 export interface ProcessOptions extends RunContext { provider?: ProviderName; model?: LanguageModel; processingDecisionModel?: LanguageModel; articleFetcher?: (url: string) => Promise<FetchedArticle | null> }
 
 export async function processDump(db: AgentDatabase, layer: ToolLayer, dumpId: string, options: ProcessOptions = {}) {
+  if (await ensureClean(db, dumpId, options) === 'held') return;
   const [dump, themes, theories] = await Promise.all([
     readTool<Row | null>(layer, 'getDump', { id: dumpId }, 'process_dump'),
     readTool<Row[]>(layer, 'listThemes', {}, 'process_dump'),

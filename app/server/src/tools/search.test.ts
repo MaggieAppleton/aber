@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import { passPrivacy } from './privacy-test-support.js';
 import { createDatabase, migrate } from '../db/index.js';
 import { createTools, saveTranscript } from './index.js';
 
@@ -18,6 +19,7 @@ it('finds all five material kinds including dump text and transcripts, without l
     const voice = tools.call('captureDump', { text: 'A voice note', attachments: [{ kind: 'audio', media: { path: 'fixture.m4a', mime: 'audio/mp4', bytes: 1, sha256: 'fixture' } }] }, person);
     saveTranscript(db, { dumpId: voice.id, mediaId: voice.attachments[0].media_id, text: 'Voice-only-quartz-token', provider: 'fake', model: 'gpt-transcribe' });
     const privateDump = tools.call('captureDump', { text: 'Quartz private material' }, { kind: 'person', id: 'alice' });
+    passPrivacy(db);
     const results = tools.call('search', { text: 'quartz', limit: 100 }, person);
     expect(new Set(results.map((item: any) => item.kind))).toEqual(new Set(['theme', 'theory', 'signal', 'prototype', 'dump']));
     expect(results.some((item: any) => item.id === dump.id && item.kind === 'dump')).toBe(true);

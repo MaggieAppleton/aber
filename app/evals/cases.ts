@@ -1,4 +1,5 @@
 import { createDatabase } from '../server/src/db/index.js';
+import { passPrivacy } from '../server/src/tools/privacy-test-support.js';
 import { seed } from '../server/src/seed.js';
 import { createTools } from '../server/src/tools/index.js';
 import { processDump } from '../server/src/agents/jobs/process-dump.js';
@@ -19,7 +20,7 @@ function world() {
   const db = createDatabase(); seed(db); const tools = createTools(db);
   db.prepare("INSERT INTO agent_runs(id,job,provider,model,prompt_version,status,started_at) VALUES('fixture-setup','process_dump','synthetic','fixture','v1','done',?)").run(new Date().toISOString());
   const actor = { kind: 'agent' as const, job: 'process_dump', runId: 'fixture-setup' };
-  const capture = (text: string, urls: readonly string[] = []) => tools.call('captureDump', { text, urls }, person);
+  const capture = (text: string, urls: readonly string[] = []) => { const dump = tools.call('captureDump', { text, urls }, person); passPrivacy(db, dump.id); return { ...dump, text }; };
   const signal = (gist: string, url?: string) => { const dump = capture('Synthetic setup material.'); return tools.call('createSignal', { gist, dumpId: dump.id, sources: url ? [{ url }] : [{ ownObservation: true }] }, actor); };
   return { db, tools, capture, signal, details: {} as Record<string, unknown> };
 }

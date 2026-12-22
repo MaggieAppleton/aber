@@ -7,6 +7,8 @@ import { processDump } from './jobs/process-dump.js';
 import { choiceFor, tokenCost } from './models.js';
 import { jevMode } from './jev.js';
 
+vi.mock('./jobs/privacy.js', async importOriginal => ({ ...(await importOriginal<typeof import('./jobs/privacy.js')>()), assessText: async () => ({ verdict: 'clean' }) }));
+
 let db: Database;
 let tools: ReturnType<typeof createTools>;
 let responses: any[];

@@ -1,5 +1,6 @@
 import type { AgentDatabase } from '../agents/types.js';
 import { updateDumpStatus } from '../tools/dumps.js';
+import { isHeld } from '../tools/privacy.js';
 
 /** Retried evidence/tripwire work must settle the capture as well as its child job. */
 export function settleDumpStatus(db: AgentDatabase, dumpId: string): void {
@@ -11,6 +12,7 @@ export function settleDumpStatus(db: AgentDatabase, dumpId: string): void {
       try { return JSON.parse(job.payload_json).dumpId === dumpId; } catch { return false; }
     });
   if (!jobs.length) return;
+  if (isHeld(db, dumpId)) return;
   const failed = jobs.find(job => job.status === 'failed');
   const pending = jobs.filter(job => job.status === 'queued' || job.status === 'running');
   const status = failed ? 'failed' : pending.length ? pending.some(job => job.kind === 'transcribe') ? 'transcribing' : 'processing' : 'done';

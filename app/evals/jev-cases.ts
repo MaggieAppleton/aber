@@ -1,4 +1,5 @@
 import { performance } from 'node:perf_hooks';
+import { passPrivacy } from '../server/src/tools/privacy-test-support.js';
 import { createDatabase } from '../server/src/db/index.js';
 import { seed } from '../server/src/seed.js';
 import { createTools } from '../server/src/tools/index.js';
@@ -28,7 +29,7 @@ async function evaluate(fixture: JevFixture, provider: ProviderName): Promise<Ev
     db.prepare("INSERT INTO agent_runs(id,job,provider,model,prompt_version,status,started_at) VALUES('fixture-setup','process_dump','synthetic','fixture','jev-e2e-v1','done',?)").run(new Date().toISOString());
     const actor = { kind: 'agent' as const, job: 'process_dump', runId: 'fixture-setup' };
     const makeSignal = (gist: string) => {
-      const dump = tools.call('captureDump', { text: gist }, person);
+      const dump = tools.call('captureDump', { text: gist }, person); passPrivacy(db, dump.id);
       return tools.call('createSignal', { dumpId: dump.id, gist, sources: [{ ownObservation: true }] }, actor);
     };
     try {
@@ -48,7 +49,7 @@ async function evaluate(fixture: JevFixture, provider: ProviderName): Promise<Ev
         }
       }
       if (fixture.workflow === 'filing') {
-        const dump = tools.call('captureDump', { text: fixture.text }, person);
+        const dump = tools.call('captureDump', { text: fixture.text }, person); passPrivacy(db, dump.id);
         await processDump(db, tools, dump.id, { provider, articleFetcher: async () => null });
       }
       if (fixture.workflow === 'chat') {

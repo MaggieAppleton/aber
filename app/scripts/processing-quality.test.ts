@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { passPrivacy } from '../server/src/tools/privacy-test-support.js';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -13,7 +14,7 @@ function setup(path?: string) {
   db.prepare('INSERT OR IGNORE INTO people(id,name,created_at) VALUES(?,?,?)').run('maggie', 'Maggie', '2026-11-03');
   const tools = createTools(db);
   const capture = (text: string) => {
-    const dump = tools.call('captureDump', { text }, { kind: 'person', id: 'maggie' }) as { id: string };
+    const dump = tools.call('captureDump', { text }, { kind: 'person', id: 'maggie' }) as { id: string }; passPrivacy(db, dump.id);
     db.prepare("UPDATE dumps SET status='done' WHERE id=?").run(dump.id);
     return dump.id;
   };

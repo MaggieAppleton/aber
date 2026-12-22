@@ -90,7 +90,8 @@ describe('MCP read and search endpoint', () => {
     const again = await call(client, 'aber_capture_dump', args);
     expect(again.id).toBe(first.id);
     const row = db.prepare('SELECT text,captured_from,captured_via,idempotency_key,status FROM dumps WHERE id=?').get(first.id);
-    expect(row).toEqual({ text: args.text, captured_from: 'shortcut', captured_via: 'mcp:Test Agent', idempotency_key: 'mcp:retry-key-0001', status: 'received' });
+    expect(db.prepare('SELECT text FROM private_originals WHERE object_id=?').get(first.id)).toEqual({ text: args.text });
+    expect(row).toEqual({ text: '', captured_from: 'shortcut', captured_via: 'mcp:Test Agent', idempotency_key: 'mcp:retry-key-0001', status: 'received' });
     expect(db.prepare('SELECT url_normalised FROM dump_attachments WHERE dump_id=?').get(first.id)).toEqual({ url_normalised: 'https://example.com/a' });
     expect(db.prepare("SELECT COUNT(*) n FROM jobs WHERE kind='process_dump' AND payload_json LIKE ?").get(`%${first.id}%`)).toEqual({ n: 1 });
     expect(db.prepare("SELECT COUNT(*) n FROM events WHERE tool='captureDump' AND object_id=?").get(first.id)).toEqual({ n: 1 });
