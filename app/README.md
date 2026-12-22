@@ -37,6 +37,18 @@ On Maggie's laptop two data directories sit outside the repository:
 
 Run both from `app/` after `npm run build`. `ABER_DATA_DIR` can also be set in the root `.env`; use an absolute path there, because `.env` does not expand `~`. `app/data/` is the default only when it is unset.
 
+## Always-on local server
+
+`app/scripts/local-service.sh` runs `main` as a launchd user agent (`local.aber`) at http://127.0.0.1:3000 against `~/aber-data`, restarting on crash and starting at login. It serves a private build in `~/aber-release/<commit>` (symlink `current`), so work in the checkout cannot break it; secrets come from the checkout's `.env` (via `ABER_ENV_FILE`), never the plist.
+
+```sh
+app/scripts/local-service.sh install   # first time: build main, write plist, start
+app/scripts/local-service.sh update    # after merging to main: rebuild, switch, restart
+app/scripts/local-service.sh restart | stop | start | status | logs | uninstall
+```
+
+Logs: `~/Library/Logs/Aber/aber.log`. Real entries are not backed up automatically; use `npm run backup` (see `app/backups/`).
+
 ## Check processing quality
 
 The approved processing rollout favors its lower cost despite slower completion. Regularly review a small sample rather than treating Jev confidence or fake eval passes as proof of accurate gists and filings:
