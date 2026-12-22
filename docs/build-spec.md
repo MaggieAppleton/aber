@@ -703,7 +703,7 @@ Lift components from `jig/src/homes/` rather than rewriting them. Replace the ji
 | --- | --- |
 | Canonical | [`/columns#rails`](http://localhost:5181/columns#rails), hosted in [`/app?view=columns`](http://localhost:5181/app?view=columns); `homes/columns2.tsx` |
 | Columns | Dumps 250, Signals 290, Themes 230, Theories 300, Prototypes 220. Folded columns become 44 px rails with an icon and related count |
-| Stocks and flows | Themes, theories and prototypes open into the pane; dumps and signals unfold in place (note, theories, themes, dump chip) |
+| Stocks and flows | Themes, theories and prototypes open into the pane; in the default view a signal row opens the signal as a page (DI-004 structure B; Back returns, hover peeks), and in Columns, Atlas and Timeline dumps and signals unfold in place (note, theories, themes, dump chip) |
 | Lineage | Keep the existing list order and scroll position when selecting or highlighting. Related items stay at full opacity; dim the rest. Show small related-item indicators above/below the visible scroll area, and scroll only when the person chooses an indicator. Selection uses a quiet surface, without a strong black outline. This is Maggie's explicit 1 November correction and supersedes the older "pull relatives to the top" wording in the read-only design model. |
 | Full pane | Every column folds to a rail; clicking a rail restores the previous snap |
 
@@ -853,7 +853,7 @@ Each slice is a vertical cut that works end to end, ends with its Playwright spe
 | Editing a claim, body, horizon or theme name persists across reload and appends a version for theories | e2e + unit |
 | Pane snaps: ⌘[ and ⌘] step through compact / half / wide / full; with the column open, compact is skipped when it lands within 40 px of half | e2e reads the pane width |
 | Dragging the edge and releasing settles on the nearest snap | e2e with `page.mouse` |
-| Signal rows unfold in place showing note, theories, themes and dump | e2e |
+| Clicking a signal row opens that signal as a page showing each fact once (gist as title, source link labelled by site, note, theories, themes, dump), and Back returns; Columns, Atlas and Timeline unfold it in place | e2e |
 | Prototype pane: status changes persist | e2e |
 | The view switcher shows; ⌘1 is Theme sections | e2e |
 

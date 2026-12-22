@@ -45,7 +45,8 @@ export type OnUnfold = (kind: "signal" | "dump", id: string) => void;
  * - `unfolded`: the signal the host has unfolded, shown open inline, or marked as current when it unfolds elsewhere.
  */
 /** - `back`: a Back control the host puts at the left of the top bar (the default view's Open → Back). */
-export type PaneNav = { onOpen: OnOpen; onUnfold?: OnUnfold; inline?: boolean; unfolded?: string; back?: ReactNode };
+/** - `onSignal`: go to a signal. With it a signal row opens that signal instead of unfolding. */
+export type PaneNav = { onOpen: OnOpen; onUnfold?: OnUnfold; onSignal?: (id: string) => void; inline?: boolean; unfolded?: string; back?: ReactNode };
 
 function useUnfold(nav: PaneNav) {
   const [local, setLocal] = useState<string>();
@@ -71,9 +72,11 @@ export const ProtoStatus = ({ id }: { id: string }) => <ProtoGlyph status={useEd
 
 /* ── A signal: a row that unfolds in place ── */
 /** A signal row. `feed`: the theme pane's dated feed, with a source glyph and the theories it moves. */
-export function SignalRow({s,open,current,onToggle,onOpen,suggested,context,feed}:{s:Signal;open:boolean;current?:boolean;onToggle:()=>void;onOpen:OnOpen;suggested?:boolean;context?:string;feed?:boolean}) {
+export function SignalRow({s,open,current,onToggle,onOpen,onGo,suggested,context,feed}:{s:Signal;open:boolean;current?:boolean;onToggle:()=>void;onOpen:OnOpen;onGo?:(id:string)=>void;suggested?:boolean;context?:string;feed?:boolean}) {
+  const face=feed?<FeedLine s={s} context={context}/>:<span className="ab-obj"><Tile kind="signal"/><span className="ab-nm" data-unseen={field(s,"seenAt")==null?"":undefined}>{s.gist}</span><span className="ab-kv"><span>{s.source}</span><span className="ab-when ap-num">{s.day}</span></span></span>;
+  if(onGo)return <div className="pn-sig" data-current={current?"":undefined} data-suggested={suggested?"":undefined}><button type="button" className="pn-ev" data-pick={s.id} data-kind="signal" data-label={s.gist} data-region={s.id} data-peek={`signal:${s.id}`} onClick={()=>{markRead("signal",s.id);onGo(s.id);}}>{face}</button></div>;
   return <Accordion.Root value={open?[s.id]:[]} onValueChange={()=>{onToggle();if(!open)markRead("signal",s.id);}}><Accordion.Item value={s.id} className="pn-sig" data-open={open?"":undefined} data-current={current?"":undefined} data-suggested={suggested?"":undefined}>
-    <Accordion.Header style={{display:"contents"}}><Accordion.Trigger className="pn-ev" data-pick={s.id} data-kind="signal" data-label={s.gist} data-region={s.id}>{feed?<FeedLine s={s} context={context}/>:<span className="ab-obj"><Tile kind="signal"/><span className="ab-nm" data-unseen={field(s,"seenAt")==null?"":undefined}>{s.gist}</span><span className="ab-kv"><span>{s.source}</span><span className="ab-when ap-num">{s.day}</span></span></span>}</Accordion.Trigger></Accordion.Header>
+    <Accordion.Header style={{display:"contents"}}><Accordion.Trigger className="pn-ev" data-pick={s.id} data-kind="signal" data-label={s.gist} data-region={s.id}>{face}</Accordion.Trigger></Accordion.Header>
     <Accordion.Panel className="pn-detail ab-accordion-panel"><SignalDetail s={s} onOpen={onOpen} context={context}/></Accordion.Panel>
   </Accordion.Item></Accordion.Root>;
 }
@@ -210,7 +213,7 @@ export function TheoryPane({ id, nav }: { id: string; nav: PaneNav }) {
               {sugs.map(s => <EvidenceBlock key={s.id} suggestion={s} onOpen={onOpen} context={id} />)}
               {items.map(s => (
                 <SignalRow key={s.id} s={s} context={id} open={inline && unfolded === s.id} current={!inline && unfolded === s.id}
-                  onToggle={() => toggle(s.id)} onOpen={onOpen} suggested={!accepted(s.id) && s.evidence.find(x => x.theory === id)!.suggested} />
+                  onToggle={() => toggle(s.id)} onOpen={onOpen} onGo={nav.onSignal} suggested={!accepted(s.id) && s.evidence.find(x => x.theory === id)!.suggested} />
               ))}
             </div>
           </Section>
@@ -251,7 +254,7 @@ export function ThemePane({ id, nav }: { id: string; nav: PaneNav }) {
           <div key={day} className="pn-feed-day">
             <div className="ap-label pn-feed-date">{day}</div>
             <div className="pn-col">
-              {byNewest(ss).filter(s => s.day === day).map(s => <SignalRow key={s.id} s={s} feed context={id} open={inline && unfolded === s.id} current={!inline && unfolded === s.id} onToggle={() => toggle(s.id)} onOpen={nav.onOpen} />)}
+              {byNewest(ss).filter(s => s.day === day).map(s => <SignalRow key={s.id} s={s} feed context={id} open={inline && unfolded === s.id} current={!inline && unfolded === s.id} onToggle={() => toggle(s.id)} onOpen={nav.onOpen} onGo={nav.onSignal} />)}
             </div>
           </div>
         ))}

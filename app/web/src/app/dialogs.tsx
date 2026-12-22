@@ -13,6 +13,9 @@ let present: (prompt: Prompt) => void = () => {};
 export function ask(options: Omit<Prompt,"resolve">): Promise<string | undefined> { return new Promise(resolve => present({...options,resolve})); }
 export const openObject = (kind: string,id: string) => window.dispatchEvent(new CustomEvent("aber:open",{detail:{kind,id}}));
 
+/** Go to a signal: the default view opens it as a page, other views browse to it. */
+export const browseSignal = (id: string) => window.dispatchEvent(new CustomEvent("aber:browse",{detail:{kind:"signal",id}}));
+
 export function DialogHost() {
   const [prompt,setPrompt] = useState<Prompt>();
   const [query,setQuery] = useState("");

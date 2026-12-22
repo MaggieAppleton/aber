@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Accordion } from "@base-ui/react/accordion";
 import { DUMPS, THEMES, THEORIES, SIGNALS } from "./data";
 import { Balance, Decide, Icon, IconButton, Mark, Tile, type TileKind } from "./atoms";
+import { browseSignal } from "../app/dialogs";
 import { SignalRow, ThemeName, type ObjKind, type OnOpen } from "./panes";
 import { clearError, field, json, markRead, mutate, useWorld, world, type Row } from "../data/live";
 import "./briefing-app.css";
@@ -122,12 +123,11 @@ function BriefingItem({item,host,onOpen,onDecide}:{item:Item;host:BriefingHost;o
 
 function NewSignals({item,host,onOpen,onSeen}:{item:Item;host:BriefingHost;onOpen:()=>void;onSeen:()=>void}) {
   const [expanded,setExpanded]=useState(false);
-  const [signalOpen,setSignalOpen]=useState<string>();
   return <Accordion.Root className="br-new" value={expanded?[item.id]:[]} onValueChange={value=>setExpanded(value.length>0)}><Accordion.Item className="br-row" value={item.id}>
     <span className="br-glyph"><Tile kind="theme"/></span>
     <div className="br-main"><div className="br-title"><button className="br-open" onClick={onOpen}><span data-unseen="">{item.row.name}</span></button></div>
       <Accordion.Panel className="ab-accordion-panel"><div className="br-siglist">
-        {item.row.signals.map((s:any)=>signalOpen===s.id?<SignalRow key={s.id} s={s} open onToggle={()=>setSignalOpen(undefined)} onOpen={host.onOpen}/>:<button key={s.id} className="br-siglist-row br-siglist-button" onClick={()=>{setSignalOpen(s.id);markRead("signal",s.id);}}><Tile kind="signal"/><span>{s.gist} <span className="ap-muted">{s.source}</span></span></button>)}
+        {item.row.signals.map((s:any)=><SignalRow key={s.id} s={s} open={false} onToggle={()=>{}} onOpen={host.onOpen} onGo={browseSignal}/>)}
       </div></Accordion.Panel>
     </div>
     <span className="br-acts"><Accordion.Header render={<span/>} className="br-count-head"><Accordion.Trigger className="br-count ap-num" title={expanded?"Fold":"Show the new signals"}>{item.row.signals.length} new<span className="br-caret" data-open={expanded?"":undefined}><Icon name="chevron" size={12}/></span></Accordion.Trigger></Accordion.Header><IconButton icon="check" label="Seen (A)" onClick={onSeen}/></span>

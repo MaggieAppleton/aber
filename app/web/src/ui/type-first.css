@@ -154,3 +154,5 @@
 .tf-tab > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tf-tab[aria-current] { background: var(--surface); color: var(--ink); box-shadow: var(--sh-raised); }
 .tf-tab:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tf-source { display: inline-flex; align-items: center; gap: var(--gap-tight); color: var(--ink-2); text-decoration: none; }
+.tf-source:hover { color: var(--ink); text-decoration: underline; }

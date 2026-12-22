@@ -294,7 +294,7 @@ function FullView({ kind, id, back, onOpen, onGo }: { kind: ItemKind; id: string
   if (kind === "signal") return <SignalFull id={id} back={back} onOpen={onOpen} onGo={onGo} />;
   if (kind === "dump") return <DumpFull id={id} back={back} onOpen={onOpen} />;
   if (kind === "theory" && rowFor("theory", id)?.status === "retired" && !THEORIES.some(t => t.id === id)) return <RetiredTheory id={id} back={back} />;
-  return <ObjectPane kind={kind} id={id} nav={{ onOpen, back }} />;
+  return <ObjectPane kind={kind} id={id} nav={{ onOpen, onSignal: id => onGo("signal", id), back }} />;
 }
 function RetiredTheory({ id, back }: { id: string; back?: ReactNode }) {
   const row = rowFor("theory", id);
@@ -303,6 +303,9 @@ function RetiredTheory({ id, back }: { id: string; back?: ReactNode }) {
     {row?.body && <p className="tf-prose">{row.body}</p>}
   </div>;
 }
+
+/** A source link reads as its site (or its author), never as the signal's own gist. */
+const sourceLabel = (x: any, fallback: string) => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return x.author ?? fallback; } };
 
 function SignalFull({ id, back, onOpen, onGo }: { id: string; back?: ReactNode; onOpen: (k: ItemKind, id: string) => void; onGo: (k: ItemKind, id: string) => void }) {
   const s = SIGNALS.find(x => x.id === id);
@@ -321,7 +324,7 @@ function SignalFull({ id, back, onOpen, onGo }: { id: string; back?: ReactNode; 
       <IconButton icon="trash" label="Discard signal" onClick={() => act("discardSignal", { id })} />
     </span>}</div>
     <FullHead kind="signal" title={<Editable as="h1" className="pn-title" value={edit.gist} onChange={gist => set({ gist })} singleLine aria-label="Signal gist" />}
-      keyLine={<><span>{s.source}</span><span className="ap-num">{s.day}</span></>} />
+      keyLine={<>{sources.length > 0 ? sources.map((x, i) => <a key={x.id ?? i} className="tf-source" href={x.url} target="_blank" rel="noreferrer" title={x.title ?? x.url}>{sourceLabel(x, s.source)}<Icon name="link" size={14} /></a>) : <span>{s.source}</span>}<span className="ap-num">{s.day}</span></>} />
     <Editable className="pn-body" value={edit.note} onChange={note => set({ note })} placeholder="Add a note" aria-label="Note" />
     <hr className="ab-div" />
     {(["supports", "undermines"] as const).map(st => <Section key={st} label={st === "supports" ? "Supports" : "Undermines"} n={stance(st).length}>
@@ -333,7 +336,6 @@ function SignalFull({ id, back, onOpen, onGo }: { id: string; back?: ReactNode; 
     <Section label="Themes" n={s.themes.length} add={PUBLIC ? undefined : <span className="tf-adds"><IconButton icon="minus" label="Unfile from a theme" onClick={() => void unfile()} /><IconButton icon="plus" label="File in a theme" onClick={() => void fileIn()} /></span>}>
       <div className="pn-chips">{s.themes.map(t => <button key={t} type="button" className="pn-chip" data-peek={`theme:${t}`} onClick={() => onOpen("theme", t)}><Tile kind="theme" size="chip" /><span className="pn-chip-name"><ThemeName id={t} /></span></button>)}</div>
     </Section>
-    {sources.length > 0 && <Section label="Sources"><div className="pn-chips">{sources.map((x, i) => <a key={x.id ?? i} className="pn-chip" href={x.url} target="_blank" rel="noreferrer"><Icon name="link" size={14} />{x.title ?? x.url}</a>)}</div></Section>}
     {origins.length > 0 && <Section label="Came from"><div className="ab-rows">{origins.map(d => <RelRow key={d.id} kind="dump" id={d.id} name={d.first} kv={<span className="ap-num">{d.day} {d.time}</span>} onClick={() => onGo("dump", d.id)} />)}</div></Section>}
     {world.merges.filter(m => field(m, "survivorId") === id && !field(m, "undoneAt")).map(m => <button key={m.id} type="button" className="ab-btn secondary" onClick={() => act("undoMerge", { id: m.id })}>Undo merge</button>)}
   </div>;

@@ -253,7 +253,7 @@ Prototypes have no view of their own: a "Prototypes" link sits at the bottom of 
 | Dump-or-ask pill (mic integrated) | 1, floating | Bottom-right corner | — | Always | Not in v1 (capture is the Shortcut) |
 | Dump column | 1, docked | Owns the far-right edge; the pane moves left of it; the view compresses | Grows up out of the pill (B2); folds back into the corner | Task | — |
 | Context pills | Part of the column | Float above the input, aligned to its left edge | Rise from the input | While the column is open | — |
-| Signal or dump detail | 0 | In place | Unfolds from its row | Until folded | Same |
+| Signal or dump detail | 0 | Pane (default view); in place in Columns, Atlas and Timeline | Opens from its row as its own page, Back returns; hover peeks it | Until Back | Same |
 | Dump log (status, what each dump made, bin) | 3 | Covers content, casts a shadow | Rises out of the pill's log segment and sinks back into it; closes when the column opens | Task | — |
 | Source preview, filed gists, confidence log, attachment stack | 4 | Tethered | Its trigger | Moment | Bottom sheet |
 | Delete-dump confirmation | 5 | Blocks, dims the world | Centre | Task | Same |
@@ -284,7 +284,7 @@ The jigs are canonical for timing and feel. Constants are indexed on [`/referenc
 | --- | --- | --- | --- | --- | --- |
 | Theory card | Claim, confidence, evidence balance, marks | Its instances in other themes highlight with an ink ring | Opens the theory in the pane | — | Tap opens |
 | Theme heading | Name, signal count, + when open | — | Opens the theme in the pane | — | Tap |
-| Signal row | Gist, source, new mark | — | Unfolds in place: note, theories it bears on, themes, origin dump | — | Tap |
+| Signal row | Gist, source, new mark | — | Opens the signal as a page (Back returns; hover peeks it): source link, gist, note, theories with stance, themes, origin dump. Columns, Atlas and Timeline still unfold it in place | — | Tap |
 | Draft or suggestion | Dashed, translucent | — | Accept and discard sit on its edge; accepting solidifies it in place | — | Tap the actions |
 | Object pane edge | A hairline seam | Hairline and grip appear | Drag: follows the pointer 1:1, rubber-bands past either end, settles with a spring on the snap nearest where the throw was heading | Resize | — |
 | Pane width buttons | Full width and Close, top right | Tooltip with shortcut | Toggle full / restore; close | — | Close only |

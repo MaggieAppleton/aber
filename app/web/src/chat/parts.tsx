@@ -3,7 +3,7 @@ import { useState } from "react";
 import { TheoryCard, Icon } from "../ui/atoms";
 import { SignalRow } from "../ui/panes";
 import { SIGNALS, THEORIES, THEMES } from "../ui/data";
-import { openObject } from "../app/dialogs";
+import { openObject, browseSignal } from "../app/dialogs";
 import { ObjectChatCard } from "./object-card";
 import { AssistantText } from "./assistant-text";
 
@@ -33,7 +33,7 @@ export function ToolParts({parts}:{parts:any[]}) {
 }
 function Signals({rows}:{rows:any[]}) {
   const [open,setOpen]=useState<string>();
-  return <div className="pn-col">{rows.map(row=>{const id=typeof row==="string"?row:row.id;const signal=SIGNS(id);return signal?<SignalRow key={id} s={signal} open={open===id} onToggle={()=>setOpen(x=>x===id?undefined:id)} onOpen={openObject}/>:null;})}</div>;
+  return <div className="pn-col">{rows.map(row=>{const id=typeof row==="string"?row:row.id;const signal=SIGNS(id);return signal?<SignalRow key={id} s={signal} open={open===id} onToggle={()=>setOpen(x=>x===id?undefined:id)} onOpen={openObject} onGo={browseSignal}/>:null;})}</div>;
 }
 const SIGNS=(id:string)=>SIGNALS.find(s=>s.id===id);
 function EvidenceSplit({output,input}:{output:any;input:any}) {
