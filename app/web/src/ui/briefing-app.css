@@ -80,3 +80,15 @@
 .br[data-phone] .br-col { padding: var(--size-px-60) var(--size-px-16) var(--size-px-120); }
 .br[data-phone] .br-row { grid-template-columns: var(--size-px-16) minmax(0, 1fr); }
 .br[data-phone] .br-acts { grid-column: 2; justify-self: start; margin: var(--size-px-2) 0 0 var(--size-px-neg-2); }
+
+/* Privacy review: original and proposal side by side, stacked when narrow */
+.br-privacy { padding: var(--size-px-10) var(--size-px-12); border-radius: var(--size-px-8); background: var(--ap-surface); box-shadow: var(--ap-shadow-1); }
+.br-kinds { font-weight: 400; }
+.br-pv { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--size-px-10); }
+.br[data-phone] .br-pv, .br[data-compact] .br-pv { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 560px) { .br-pv { grid-template-columns: minmax(0, 1fr); } }
+.br-pv-col { display: grid; gap: var(--size-px-4); align-content: start; min-width: 0; }
+.br-pv-col h4 { margin: 0; }
+.br-pv-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; text-wrap: pretty; color: var(--ap-ink-2); }
+.br-pv-edit { width: 100%; box-sizing: border-box; font: inherit; padding: var(--size-px-6) var(--size-px-8); border-radius: var(--size-px-6); border: var(--size-px-1) solid var(--color-gray-0-a-28); background: var(--ap-surface); color: var(--ap-ink); resize: vertical; }
+.br-pv-acts { display: flex; justify-content: flex-end; gap: var(--size-px-6); flex-wrap: wrap; }
