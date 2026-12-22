@@ -9,7 +9,7 @@ import { importNextNotes } from './import-next-notes.js';
 // Everything here is synthetic; the real export never enters the repo.
 let dir: string, data: string, exportPath: string;
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-const fixture = () => ({
+const fixture = (root = '/x') => ({
   dumps: [
     { id: 'd1', text: 'Exact  text — with “quotes”\nand a line?', capturedAt: '2025-03-04T05:06:07Z', origin: 'note', originRef: 'note/1', media: [{ path: 'a.png', kind: 'image' }, { path: 'clip.webm', kind: 'video' }] },
     { id: 'd2', text: 'said to agent', capturedAt: '2025-04-01T00:00:00Z', origin: 'said-to-agent', originRef: 'chat/9' },
@@ -24,6 +24,7 @@ const fixture = () => ({
   theories: [
     { id: 't1', claim: 'Claim one', body: 'b', createdAt: '2025-05-01T00:00:00Z', status: 'draft', authorship: 'rephrased', themes: ['Beta'], horizon: 2030, tripwire: 'if X', standing: 'core', confidence: [{ level: 4, note: 'n', at: '2025-05-02T00:00:00Z' }, { level: 9, at: '2025-05-03T00:00:00Z' }, { level: 3 }], follows: [], rivals: ['t2'] },
     { id: 't2', claim: 'Claim two', createdAt: '2025-05-01T00:00:00Z', status: 'held', authorship: 'mine', themes: [], horizon: null, tripwire: '', standing: 'side', confidence: [], follows: ['t1'], rivals: [] },
+    { id: 't4', claim: 'An agent hypothesis', createdAt: '2025-06-01T00:00:00Z', status: 'draft', authorship: 'agent', themes: [], tripwire: 'watch', standing: 'agent-drafted', confidence: [], follows: ['t1'], rivals: [] },
     { id: 't3', claim: 'Bad authorship', createdAt: '2025-05-01T00:00:00Z', status: 'held', authorship: 'robot', standing: 'side' },
   ],
   evidence: [
@@ -32,7 +33,12 @@ const fixture = () => ({
     { signalId: 's2', theoryId: 't1', stance: 'maybe', note: '' },
     { signalId: 's1', theoryId: 'tX', stance: 'supports', note: '' },
   ],
-  unmapped: [],
+  unmapped: [
+    { item: 't4', why: "Lead's hypothesis, not agreed by Maggie; extra to the 14 theses; 'follows' t1 only records which note it sits in" },
+    { item: `${root}/src/b.png`, why: 'belongs to signal s1' },
+    { item: `${root}/src/shot.png`, why: 'screenshot attached to dump d2 (temporary folder: copy it if wanted)' },
+    { item: `${root}/src/lib.png`, why: 'vault media not embedded by any signal or thesis (reference library)' },
+  ],
 });
 const rows = (db: any, sql: string, ...p: any[]) => db.prepare(sql).all(...p);
 const counts = (path: string) => { const db = createDatabase(path); try { return Object.fromEntries(['dumps', 'signals', 'theories', 'themes', 'evidence', 'stances', 'jobs', 'agent_runs', 'media', 'dump_attachments', 'events'].map(t => [t, (db.prepare(`SELECT COUNT(*) n FROM ${t}`).get() as any).n])); } finally { db.close(); } };
@@ -44,8 +50,9 @@ beforeEach(async () => {
   const db = createDatabase(resolve(data, 'aber.db')); migrate(db); db.close();
   await mkdir(resolve(dir, 'src'));
   exportPath = resolve(dir, 'src', 'export.json');
-  await writeFile(exportPath, JSON.stringify(fixture()));
+  await writeFile(exportPath, JSON.stringify(fixture(dir)));
   await writeFile(resolve(dir, 'src', 'a.png'), png);
+  for (const n of ['b.png', 'shot.png', 'lib.png']) await writeFile(resolve(dir, 'src', n), Buffer.concat([png, Buffer.from(n)]));
   await writeFile(resolve(dir, 'src', 'clip.webm'), Buffer.from('webm-bytes'));
 });
 afterEach(() => rm(dir, { recursive: true, force: true }));
@@ -71,6 +78,7 @@ describe('import-next-notes', () => {
     const report = await importNextNotes(base());
     const db = createDatabase(resolve(data, 'aber.db'));
     expect(rows(db, "SELECT id FROM theories WHERE id='nn-t3'")).toEqual([]);
+    expect(rows(db, 'SELECT * FROM stances WHERE theory_id=?', 'nn-t4')).toEqual([]);
     expect(rows(db, 'SELECT confidence FROM stances ORDER BY at').map((r: any) => r.confidence)).toEqual([4]);
     expect(rows(db, "SELECT * FROM signal_sources WHERE signal_id='nn-s3'")).toEqual([]);
     expect(rows(db, 'SELECT signal_id,theory_id,stance FROM evidence ORDER BY signal_id,theory_id')).toEqual([
@@ -84,9 +92,10 @@ describe('import-next-notes', () => {
     await importNextNotes(base());
     const db = createDatabase(resolve(data, 'aber.db'));
     expect(rows(db, "SELECT id,status,authorship,tripwire_version FROM theories ORDER BY id")).toEqual([
-      { id: 'nn-t1', status: 'held', authorship: 'rephrased', tripwire_version: 1 }, { id: 'nn-t2', status: 'held', authorship: 'mine', tripwire_version: 0 }]);
-    expect(rows(db, 'SELECT theory_id FROM theory_versions').length).toBe(2);
-    expect(rows(db, 'SELECT * FROM follows').length).toBe(1);
+      { id: 'nn-t1', status: 'held', authorship: 'rephrased', tripwire_version: 1 }, { id: 'nn-t2', status: 'held', authorship: 'mine', tripwire_version: 0 },
+      { id: 'nn-t4', status: 'draft', authorship: 'agent', tripwire_version: 1 }]);
+    expect(rows(db, 'SELECT theory_id FROM theory_versions').length).toBe(3);
+    expect(rows(db, 'SELECT theory_id,from_id FROM follows')).toEqual([{ theory_id: 'nn-t2', from_id: 'nn-t1' }]);
     expect(rows(db, 'SELECT * FROM rivals').length).toBe(1);
     db.close();
     const after = counts(resolve(data, 'aber.db'));
@@ -117,6 +126,7 @@ describe('import-next-notes', () => {
     expect(counts(resolve(data, 'aber.db'))).toEqual({ ...first, events: first.events });
     expect(second.counts.dump.imported).toBe(0);
     expect(second.counts.dump.alreadyThere).toBe(3);
+    expect(second.counts.theory.alreadyThere).toBe(3);
     expect(second.counts.signal.alreadyThere).toBe(3);
   });
 
@@ -124,16 +134,18 @@ describe('import-next-notes', () => {
     const report = await importNextNotes(base());
     const db = createDatabase(resolve(data, 'aber.db'));
     const atts = rows(db, "SELECT a.kind,a.dump_id,m.mime,m.path FROM dump_attachments a JOIN media m ON m.id=a.media_id ORDER BY a.position");
-    expect(atts.map((a: any) => [a.kind, a.dump_id, a.mime])).toEqual([['image', 'nn-d1', 'image/png'], ['file', 'nn-d1', 'video/webm']]);
+    expect(atts.map((a: any) => [a.kind, a.dump_id, a.mime]).sort()).toEqual([['file', 'nn-d1', 'video/webm'], ['image', 'nn-d1', 'image/png'], ['image', 'nn-d1', 'image/png'], ['image', 'nn-d2', 'image/png']]);
     for (const a of atts) expect(readFileSync(resolve(data, 'media', (a as any).path)).length).toBeGreaterThan(0);
-    expect(report.counts.media.imported).toBe(2);
+    expect(report.counts.media.imported).toBe(4);
+    expect(report.unholdable.some(u => /reference library/.test(u.reason))).toBe(true);
+    expect(report.mismatches.join(' ')).toMatch(/media is not on dumps or signals/);
     db.close();
   });
 
   it('can leave videos out and lists them', async () => {
     const report = await importNextNotes({ ...base(), videos: 'skip' });
     expect(report.unholdable.some(u => /video left out/.test(u.reason))).toBe(true);
-    expect(report.counts.media.imported).toBe(1);
+    expect(report.counts.media.imported).toBe(3);
   });
 
   it('dry run writes nothing to the database or media store', async () => {
@@ -141,6 +153,7 @@ describe('import-next-notes', () => {
     const report = await importNextNotes({ ...base(), dryRun: true });
     expect(counts(resolve(data, 'aber.db'))).toEqual(before);
     expect(report.counts.dump.imported).toBe(3);
+    expect(report.counts.theory.imported).toBe(3);
     expect(await readdir(resolve(data, 'media'))).toEqual([]);
   });
 
@@ -149,13 +162,13 @@ describe('import-next-notes', () => {
     const before = await readdir(dir);
     await importNextNotes(base());
     expect((await readdir(dir)).sort()).toEqual([...before, 'logs'].sort());
-    expect(readFileSync(exportPath, 'utf8')).toBe(JSON.stringify(fixture()));
+    expect(readFileSync(exportPath, 'utf8')).toBe(JSON.stringify(fixture(dir)));
     expect(existsSync(resolve(dir, 'logs'))).toBe(true);
   });
 
   it('lists privacy-flagged items, imports them by default and excludes them on request', async () => {
     const flags = resolve(dir, 'src', 'privacy-flags.json');
-    await writeFile(flags, JSON.stringify({ signals: [{ id: 's1', reason: 'personal' }], theories: ['t2'], dumps: ['d2'] }));
+    await writeFile(flags, JSON.stringify([{ id: 's1', kind: 'signal', private: true, reason: 'personal' }, { id: 't2', kind: 'theory', private: true }, { id: 'd2', kind: 'dump', private: true }, { id: 's2', kind: 'signal', private: false }]));
     const report = await importNextNotes({ ...base(), privacyPath: flags });
     expect(report.privacy.map(p => [p.id, p.type, p.imported, p.publicIfImported])).toEqual([['s1', 'signal', true, true], ['t2', 'theory', true, true], ['d2', 'dump', true, false]]);
     const again = resolve(dir, 'copy2'); await mkdir(resolve(again, 'media'), { recursive: true });
@@ -163,13 +176,13 @@ describe('import-next-notes', () => {
     const excluded = await importNextNotes({ ...base(), dataDir: again, privacyPath: flags, excludePrivate: true });
     expect(excluded.privacy.every(p => !p.imported)).toBe(true);
     const copy = createDatabase(resolve(again, 'aber.db'));
-    expect(rows(copy, 'SELECT id FROM theories').map((r: any) => r.id)).toEqual(['nn-t1']);
+    expect(rows(copy, 'SELECT id FROM theories').map((r: any) => r.id)).toEqual(['nn-t1', 'nn-t4']);
     expect(rows(copy, "SELECT id FROM signals WHERE id='nn-s1'")).toEqual([]);
     copy.close();
   });
 
   it('is one transaction: a failure leaves nothing behind and removes copied media', async () => {
-    const f = fixture(); (f.signals as any[]).push({ id: 's4', gist: 'x', createdAt: '2025-01-01T00:00:00Z', themes: [], sources: [], dumpIds: [] });
+    const f = fixture(dir); (f.signals as any[]).push({ id: 's4', gist: 'x', createdAt: '2025-01-01T00:00:00Z', themes: [], sources: [], dumpIds: [] });
     await writeFile(exportPath, JSON.stringify(f));
     const db = createDatabase(resolve(data, 'aber.db'));
     db.exec("CREATE TRIGGER boom BEFORE INSERT ON evidence BEGIN SELECT RAISE(ABORT,'boom'); END");

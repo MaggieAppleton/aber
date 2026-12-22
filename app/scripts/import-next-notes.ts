@@ -16,9 +16,12 @@ export type ImportOptions = {
   logDir?: string;
   privacyPath?: string;
   theoryIds?: string[];
+  /** Theories that are agent hypotheses, not Maggie's theses: they keep their exported status. Defaults to those the export's unmapped list calls hypotheses. */
+  hypothesisIds?: string[];
+  provenancePath?: string;
   standing?: string[];
   excludePrivate?: boolean;
-  /** 'held' makes every imported theory held (the default); 'exported' keeps the exported status. */
+  /** 'held' makes every imported non-hypothesis theory held (the default); 'exported' keeps the exported status. */
   status?: 'held' | 'exported';
   videos?: 'file' | 'skip';
   dryRun?: boolean;
@@ -42,6 +45,22 @@ const IMAGE = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg'
 const VIDEO = { '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.m4v': 'video/x-m4v', '.mkv': 'video/x-matroska' } as Record<string, string>;
 const FILE_EXT = { '.pdf': 'application/pdf', '.m4a': 'audio/mp4', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg' } as Record<string, string>;
 
+function sniffMime(bytes: Buffer): string | undefined {
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg';
+  if (bytes.subarray(0, 4).toString('latin1') === 'GIF8') return 'image/gif';
+  if (bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+  if (bytes.subarray(4, 8).toString('latin1') === 'ftyp') {
+    const brand = bytes.subarray(8, 12).toString('latin1');
+    if (['heic', 'heix', 'mif1', 'msf1', 'heim', 'heis'].includes(brand)) return 'image/heic';
+    if (brand === 'avif') return 'image/avif';
+    if (brand === 'qt  ') return 'video/quicktime';
+    if (['M4A ', 'M4B '].includes(brand)) return 'audio/mp4';
+    return 'video/mp4';
+  }
+  if (bytes.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return 'video/webm';
+  return undefined;
+}
 const isRecord = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v: unknown) => typeof v === 'string' && v !== '' ? v : undefined;
 const arr = (v: unknown): any[] => Array.isArray(v) ? v : [];
@@ -81,6 +100,7 @@ function readPrivacy(path: string | undefined): { id: string; kind?: string; rea
     if (Array.isArray(value)) { value.forEach(v => walk(v, kind)); return; }
     if (!isRecord(value)) return;
     const id = str(value.id) ?? str(value.itemId) ?? str(value.name);
+    if (id && value.private === false) return;
     if (id) { out.push({ id, kind: str(value.kind) ?? str(value.type) ?? kind, reason: str(value.reason) ?? str(value.why) }); return; }
     for (const [key, v] of Object.entries(value)) walk(v, key.replace(/s$/, ''));
   };
@@ -136,6 +156,8 @@ export async function importNextNotes(options: ImportOptions): Promise<Report> {
   const flags = readPrivacy(options.privacyPath ?? (existsSync(resolve(dirname(exportPath), 'privacy-flags.json')) ? resolve(dirname(exportPath), 'privacy-flags.json') : undefined));
   const typeOf = (id: string) => dumps.some(d => d.id === id) ? 'dump' : signals.some(s => s.id === id) ? 'signal' : arr(data.theories).some((t: Row) => t?.id === id) ? 'theory' : themes.some(t => t.name === id) ? 'theme' : 'unknown';
   const flagged = new Set(flags.map(f => f.id));
+  const hypotheses = new Set<string>(options.hypothesisIds ?? arr(data.unmapped).filter(u => isRecord(u) && /hypothes/i.test(String(u.why)) && typeof u.item === 'string').map(u => String(u.item)));
+  const notFollows = new Set(arr(data.unmapped).filter(u => isRecord(u) && /only records which note it sits in/.test(String(u.why))).map(u => String(u.item)));
   const excluded = (id: string) => !!options.excludePrivate && flagged.has(id);
 
   const media = new Map<string, Plan>();
@@ -149,16 +171,16 @@ export async function importNextNotes(options: ImportOptions): Promise<Report> {
       const source = resolve(exportDir, ref.path);
       const ext = extname(source).toLowerCase();
       if (!existsSync(source) || !statSync(source).isFile()) { counts.media.skipped++; unholdable.push({ ...owner, reason: `media file missing: ${ref.path}` }); continue; }
-      const video = VIDEO[ext] || ref.kind === 'video';
-      const mime = IMAGE[ext] ?? VIDEO[ext] ?? FILE_EXT[ext];
-      if (!mime) { counts.media.skipped++; unholdable.push({ ...owner, reason: `unknown media type: ${ref.path}` }); continue; }
-      if (video && options.videos === 'skip') { counts.media.skipped++; unholdable.push({ ...owner, reason: `video left out (--videos skip): ${ref.path}` }); continue; }
       const bytes = readFileSync(source);
+      const mime = sniffMime(bytes) ?? IMAGE[ext] ?? VIDEO[ext] ?? FILE_EXT[ext];
+      if (!mime) { counts.media.skipped++; unholdable.push({ ...owner, reason: `unknown media type: ${ref.path}` }); continue; }
+      const video = mime.startsWith('video/');
+      if (video && options.videos === 'skip') { counts.media.skipped++; unholdable.push({ ...owner, reason: `video left out (--videos skip): ${ref.path}` }); continue; }
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       const mediaId = `nn-media-${sha256.slice(0, 24)}`;
       let plan = media.get(mediaId);
       if (!plan) {
-        plan = { sourcePath: source, mediaId, relPath: '', mime, bytes: bytes.length, sha256, kind: IMAGE[ext] ? 'image' : 'file' };
+        plan = { sourcePath: source, mediaId, relPath: '', mime, bytes: bytes.length, sha256, kind: mime.startsWith('image/') ? 'image' : mime.startsWith('audio/') ? 'audio' : 'file' };
         media.set(mediaId, plan);
       }
       plans.push(plan);
@@ -209,10 +231,24 @@ export async function importNextNotes(options: ImportOptions): Promise<Report> {
     const signalDumpDate = (s: Row) => earliest(arr(s.dumpIds).map(i => isoDate(dumps.find(d => d.id === i)?.capturedAt)));
     const dumpSignalDate = (d: Row) => earliest(keptSignals.filter(s => arr(s.dumpIds).includes(d.id)).map(s => isoDate(s.createdAt)));
 
-    // Media: dump-level references, plus signal-level ones attach to the signal's first origin dump.
-    for (const d of validDumps) dumpPlans.set(String(d.id), planMedia({ type: 'dump', id: String(d.id), reason: '' }, d.media));
+    // Media: dump-level references, plus signal-level ones attach to the signal's first origin dump. When the export has no
+    // media fields, the paths it lists under "unmapped" that say which dump or signal they belong to are used.
+    const unmapped = arr(data.unmapped).filter(isRecord);
+    const mediaExt = /\.(png|jpe?g|webp|gif|heic|heif|avif|mp4|mov|webm|m4v|pdf)$/i;
+    const unmappedMedia = unmapped.filter(u => typeof u.item === 'string' && mediaExt.test(u.item));
+    const unmappedDump = new Map<string, string[]>(), unmappedSignal = new Map<string, string[]>();
+    for (const u of unmappedMedia) {
+      const why = String(u.why ?? '');
+      const dumpRef = /screenshot attached to dump (\S+)/.exec(why);
+      const signalRefs = [...why.matchAll(/signal (\w+)/g)].map(m => m[1]);
+      if (/^belongs to /.test(why) && signalRefs.length) for (const id of signalRefs) unmappedSignal.set(id, [...(unmappedSignal.get(id) ?? []), u.item]);
+      else if (dumpRef) unmappedDump.set(dumpRef[1], [...(unmappedDump.get(dumpRef[1]) ?? []), u.item]);
+      else { counts.media.inExport++; counts.media.skipped++; unholdable.push({ type: 'media', id: u.item, reason: /^belongs to/.test(why) ? `belongs to a note, not a dump or signal: ${why}` : /reference library/.test(why) ? 'not attached to any dump or signal (reference library)' : why }); }
+    }
+    if (unmappedMedia.length) mismatches.push(`media is not on dumps or signals; ${unmappedMedia.length} media paths were found in "unmapped" (${unmappedDump.size ? [...unmappedDump.values()].flat().length : 0} on dumps, ${[...unmappedSignal.values()].flat().length} on signals)`);
+    for (const d of validDumps) dumpPlans.set(String(d.id), planMedia({ type: 'dump', id: String(d.id), reason: '' }, [...arr(d.media), ...(unmappedDump.get(String(d.id)) ?? [])]));
     for (const s of keptSignals) {
-      const refs = arr(s.media); if (!refs.length) continue;
+      const refs = [...arr(s.media), ...(unmappedSignal.get(String(s.id)) ?? [])]; if (!refs.length) continue;
       const home = arr(s.dumpIds).find(i => keptDumpIds.has(i));
       const plans = planMedia({ type: 'signal', id: String(s.id), reason: '' }, refs);
       if (!home) { for (const p of plans) { counts.media.skipped++; unholdable.push({ type: 'signal', id: String(s.id), reason: `media has no origin dump to attach to: ${basename(p.sourcePath)}` }); } continue; }
@@ -328,9 +364,10 @@ export async function importNextNotes(options: ImportOptions): Promise<Report> {
           at = earliest(evidence.filter(e => e.theoryId === nnId).map(e => isoDate(signals.find(s => s.id === e.signalId)?.createdAt)));
           if (at) derived('theory', nnId, 'createdAt missing; used the earliest linked signal createdAt'); else { at = importedAt; derived('theory', nnId, 'createdAt missing, no linked date; used import time'); }
         }
-        const status = options.status === 'exported' ? t.status : 'held';
+        const hypothesis = hypotheses.has(nnId);
+        const status = options.status === 'exported' || hypothesis ? t.status : 'held';
         if (!['held', 'draft', 'retired'].includes(status)) { skip('theory', nnId, `status invalid (${JSON.stringify(t.status)})`); keptTheories.delete(nnId); continue; }
-        if (options.status !== 'exported' && t.status !== 'held') drop('theory', nnId, `exported status ${JSON.stringify(t.status ?? null)} imported as held`);
+        if (!hypothesis && options.status !== 'exported' && t.status !== 'held') drop('theory', nnId, `exported status ${JSON.stringify(t.status ?? null)} imported as held`);
         let horizon: number | null = null;
         if (t.horizon !== undefined && t.horizon !== null) {
           if (Number.isInteger(t.horizon) && t.horizon >= 1900 && t.horizon <= 2500) horizon = t.horizon; else drop('theory', nnId, `horizon ${JSON.stringify(t.horizon)} outside 1900-2500; left empty`);
@@ -350,13 +387,14 @@ export async function importNextNotes(options: ImportOptions): Promise<Report> {
           insert(ctx, 'stances', { id: ulid(), person_id: 'maggie', theory_id: id, confidence: c.level, note: typeof c.note === 'string' ? c.note : '', cause: 'set', at: when, created_at: when, updated_at: when });
           counts.stance.imported++;
         }
-        if (!arr(t.confidence).length) consequences.push(`theory ${nnId} is held but has no confidence history (none invented)`);
+        if (!arr(t.confidence).length && status === 'held') consequences.push(`theory ${nnId} is held but has no confidence history (none invented)`);
       }
       // Theory relations
       const pairs = (kind: 'follows' | 'rivals') => {
         for (const t of theories) {
           const nnId = String(t.id); if (!keptTheories.has(nnId)) continue;
           for (const other of arr(t[kind])) {
+            if (kind === 'follows' && notFollows.has(nnId)) { drop('theory', nnId, `follows link to ${other} dropped: the export says it only records which note the theory sits in`); continue; }
             if (!keptTheories.has(other) && !exists('theories', `nn-${other}`)) { drop('theory', nnId, `${kind} link to ${other} dropped: not imported`); continue; }
             if (other === nnId) { drop('theory', nnId, `${kind} link to itself dropped`); continue; }
             const a = `nn-${nnId}`, b = `nn-${other}`;
@@ -405,7 +443,9 @@ export async function importNextNotes(options: ImportOptions): Promise<Report> {
     const dir = resolve(options.logDir ?? resolve(target, 'import-logs'));
     mkdirSync(dir, { recursive: true });
     logFile = resolve(dir, `import-${importedAt.replace(/[:.]/g, '-')}${options.dryRun ? '-dryrun' : ''}.json`);
-    const originRefs = Object.fromEntries(dumps.filter(d => d.id).map(d => [String(d.id), d.originRef ?? null]));
+    const provenanceFile = options.provenancePath ?? resolve(exportPath, '..', 'provenance.json');
+    const provenance = existsSync(provenanceFile) ? JSON.parse(readFileSync(provenanceFile, 'utf8')) : {};
+    const originRefs = Object.fromEntries(dumps.filter(d => d.id).map(d => [String(d.id), { originRef: d.originRef ?? null, origin: d.origin ?? null, provenance: provenance[String(d.id)] ?? null }]));
     const report: Report = { dryRun: !!options.dryRun, target, importedAt, counts, skipped, derivedDates, dropped, unholdable, mismatches, privacy: privacyReport, sample, logFile, idMap, consequences };
     writeFileSync(logFile, JSON.stringify({ ...report, originRefs }, null, 2), { mode: 0o600 });
     return report;
@@ -418,7 +458,7 @@ function parseArgs(argv: string[]): ImportOptions {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], next = () => argv[++i];
     if (a === '--export') o.exportPath = next(); else if (a === '--data-dir') o.dataDir = next(); else if (a === '--log-dir') o.logDir = next();
-    else if (a === '--privacy') o.privacyPath = next(); else if (a === '--theory-ids') o.theoryIds = list(next()); else if (a === '--standing') o.standing = list(next());
+    else if (a === '--privacy') o.privacyPath = next(); else if (a === '--hypothesis-ids') o.hypothesisIds = list(next()); else if (a === '--provenance') o.provenancePath = next(); else if (a === '--theory-ids') o.theoryIds = list(next()); else if (a === '--standing') o.standing = list(next());
     else if (a === '--exclude-private') o.excludePrivate = true; else if (a === '--status') o.status = next() as any; else if (a === '--videos') o.videos = next() as any;
     else if (a === '--dry-run') o.dryRun = true; else if (a === '--allow-real-data-dir') o.allowRealDataDir = true; else if (a === '--sample') o.sample = Number(next());
     else throw new Error(`Unknown argument: ${a}`);
