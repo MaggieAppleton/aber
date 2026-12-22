@@ -167,9 +167,11 @@ export const Mark = (_: { kind: MarkKind | "pending"; n?: number }) => null;
 /** An object glyph on its pale type tile (RULES 03, 06): 18 in rows, cards and peeks; 24 flush in chips; 32 for a full view's title. */
 export type TileKind = ObjectKind | "tripwire" | "suggestion" | "briefing";
 const TILE = { row: [18, 12], chip: [24, 14], title: [32, 20] } as const;
+/** Glyphs whose artwork sits off-centre in its own viewBox, as a fraction of the glyph size to shift it by. */
+const GLYPH_SHIFT: Partial<Record<TileKind, number>> = { tripwire: -0.0314, briefing: 0.0313 };
 export const Tile = ({ kind, size = "row", draft, weight }: { kind: TileKind; size?: keyof typeof TILE; draft?: boolean; weight?: IconWeight }) => {
   const [box, glyph] = TILE[size];
-  return <span className="ab-tile" data-type={kind} data-size={size} data-draft={draft ? "" : undefined} style={{ width: box, height: box }} aria-hidden>
+  return <span className="ab-tile" data-type={kind} data-size={size} data-draft={draft ? "" : undefined} style={{ width: box, height: box, ...(GLYPH_SHIFT[kind] && { "--glyph-shift": `${GLYPH_SHIFT[kind]! * glyph}px` }) }} aria-hidden>
     <Icon name={kind} size={glyph} weight={weight} />
   </span>;
 };

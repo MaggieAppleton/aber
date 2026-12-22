@@ -122,7 +122,7 @@
 .tf-pk-prose { margin: 0; line-height: var(--lh-prose); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .tf-pk-trip { display: grid; grid-template-columns: var(--tile) minmax(0, 1fr); gap: var(--gap-tile); align-items: start; color: var(--ink); }
 .tf-pk-trip > .ab-tile { margin-top: calc((var(--line-ui) - var(--tile)) / 2); background: var(--type-tile); color: var(--neg-dot); }
-.tf-pk-trip > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.tf-pk-trip > span:not(.ab-tile) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .tf-pk-body + .tf-pk-rel { margin-top: var(--gap-item); }
 .tf-pk-rel { display: grid; gap: 2px; }
 .tf-pk-label { display: flex; align-items: center; gap: var(--gap-icon); font: var(--w-medium) var(--fs-label)/var(--lh-ui) var(--font); color: var(--ink-2); }

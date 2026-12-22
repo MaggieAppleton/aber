@@ -5,7 +5,7 @@
 .ab-tile { flex: none; display: inline-grid; place-items: center; border-radius: var(--r-xs); background: var(--type-tile); color: var(--type-glyph); }
 .ab-tile[data-size="title"] { border-radius: var(--r-sm); }
 .ab-tile[data-draft] { background: var(--draft-fill); outline: 1px dashed var(--hairline-strong); outline-offset: -1px; }
-.ab-tile svg { display: block; }
+.ab-tile svg { display: block; translate: var(--glyph-shift, 0) 0; }
 
 /* ── 06: unseen activity is unread weight on the name, and no other mark ── */
 [data-unseen] { font-weight: var(--w-strong) !important; color: var(--ink) !important; }
