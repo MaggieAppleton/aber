@@ -32,7 +32,7 @@ export function createApp(db: Database.Database, tools: ToolRegistry, options: O
     await next();
   });
   app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024, onError: c => c.json({ error: 'Request too large' }, 413) }));
-  app.all('/mcp', mcpHandler(db));
+  app.all('/mcp', mcpHandler(db, tools));
   app.use('/api/*', bodyLimit({ maxSize: config.maxCaptureBytes, onError: c => c.json({ error: 'A dump can be up to 250 MB' }, 413) }));
   app.get('/healthz', c => c.json({ ok: true }));
   const previews = new Map<string, { title: string; at: number }>();

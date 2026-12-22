@@ -37,9 +37,15 @@ describe('MCP read and search endpoint', () => {
   it('lists only described read tools', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
-    expect(tools.map(t => t.name).sort()).toEqual(['aber_get', 'aber_list_dumps', 'aber_list_prototypes', 'aber_list_signals', 'aber_list_themes', 'aber_list_theories', 'aber_search']);
+    expect(tools.map(t => t.name).sort()).toEqual(['aber_capture_dump', 'aber_get', 'aber_list_dumps', 'aber_list_prototypes', 'aber_list_signals', 'aber_list_themes', 'aber_list_theories', 'aber_search']);
     for (const tool of tools) {
       expect(tool.description!.length).toBeGreaterThan(30);
+      if (tool.name === 'aber_capture_dump') {
+        expect(tool.annotations?.readOnlyHint).toBe(false);
+        expect(tool.annotations?.destructiveHint).toBe(false);
+        expect(tool.description).toMatch(/verbatim|word for word|faithful/i);
+        continue;
+      }
       expect(tool.name).not.toMatch(WRITE_VERB);
       expect(tool.annotations?.readOnlyHint).toBe(true);
     }
@@ -77,7 +83,25 @@ describe('MCP read and search endpoint', () => {
     await client.close();
   });
 
-  it('writes nothing', async () => {
+  it('captures a dump like the app does, once per idempotency key, marked as agent-sent', async () => {
+    const client = await connect();
+    const args = { text: '  An idea, verbatim\n\nwith spacing.  ', urls: ['https://WWW.Example.com/a?utm_source=x'], idempotencyKey: 'retry-key-0001', agent: 'Test Agent' };
+    const first = await call(client, 'aber_capture_dump', args);
+    const again = await call(client, 'aber_capture_dump', args);
+    expect(again.id).toBe(first.id);
+    const row = db.prepare('SELECT text,captured_from,captured_via,idempotency_key,status FROM dumps WHERE id=?').get(first.id);
+    expect(row).toEqual({ text: args.text, captured_from: 'shortcut', captured_via: 'mcp:Test Agent', idempotency_key: 'mcp:retry-key-0001', status: 'received' });
+    expect(db.prepare('SELECT url_normalised FROM dump_attachments WHERE dump_id=?').get(first.id)).toEqual({ url_normalised: 'https://example.com/a' });
+    expect(db.prepare("SELECT COUNT(*) n FROM jobs WHERE kind='process_dump' AND payload_json LIKE ?").get(`%${first.id}%`)).toEqual({ n: 1 });
+    expect(db.prepare("SELECT COUNT(*) n FROM events WHERE tool='captureDump' AND object_id=?").get(first.id)).toEqual({ n: 1 });
+    const empty = await client.callTool({ name: 'aber_capture_dump', arguments: { idempotencyKey: 'retry-key-0002' } });
+    expect(empty.isError).toBe(true);
+    const noKey = await client.callTool({ name: 'aber_capture_dump', arguments: { text: 'x' } });
+    expect(noKey.isError).toBe(true);
+    await client.close();
+  });
+
+  it('writes nothing from read tools', async () => {
     const before = db.prepare('SELECT (SELECT COUNT(*) FROM events) e,(SELECT COUNT(*) FROM signals) s,(SELECT COUNT(*) FROM jobs) j').get();
     const client = await connect();
     await call(client, 'aber_search', { query: 'a' });

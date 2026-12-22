@@ -49,13 +49,14 @@ app/scripts/local-service.sh restart | stop | start | status | logs | uninstall
 
 Logs: `~/Library/Logs/Aber/aber.log`. Real entries are not backed up automatically; use `npm run backup` (see `app/backups/`).
 
-## Use Aber from an agent (MCP, read and search only)
+## Use Aber from an agent (MCP: read, search and capture)
 
-The server speaks MCP over Streamable HTTP at `http://127.0.0.1:3000/mcp` (use your server's port). It is stateless and read-only: seven tools, no write tool.
+The server speaks MCP over Streamable HTTP at `http://127.0.0.1:3000/mcp` (use your server's port). It is stateless. Seven tools read and search; the only write is `aber_capture_dump`.
 
 | Tool | Use |
 | --- | --- |
 | `aber_search` | Substring search across themes, theories, signals, dumps and prototypes (optional `kind`). No model is called and nothing is spent. Binned dumps are excluded. |
+| `aber_capture_dump` | Adds a dump, same path as capture in the app: `text` and/or `urls` (agents pass Maggie's words verbatim), a required `idempotencyKey` so retries never duplicate, optional `agent` name. It queues processing, shows live in the open app and is marked "via agent" (`captured_via`). Text and links only; no files or audio. It can't edit, delete or retry. |
 | `aber_get` | Full detail for one `kind` (`theme`, `theory`, `signal`, `dump`, `prototype`) and `id`. |
 | `aber_list_themes`, `aber_list_theories`, `aber_list_signals`, `aber_list_dumps`, `aber_list_prototypes` | Brief lists. Theories filter by `themeId`/`status`; signals page with `cursor`, `since`, `until`; dumps take `bin`. |
 

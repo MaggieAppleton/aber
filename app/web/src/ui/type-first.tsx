@@ -341,7 +341,7 @@ function DumpFull({ id, back, onOpen }: { id: string; back?: ReactNode; onOpen: 
   const attachments = json<any[]>(raw.attachments, []);
   const transcripts = json<any[]>(raw.transcripts, []);
   const made = d.produced.map(sid => SIGNALS.find(s => s.id === sid)).filter(Boolean) as Signal[];
-  const via = field(raw, "capturedFrom") ?? raw.from;
+  const via = field(raw, "capturedVia")?.replace(/^mcp:?/, "agent ").trim() || field(raw, "capturedFrom") || raw.from;
   return <div className="pn-doc ab-full">
     {back && <div className="ab-top">{back}</div>}
     <FullHead kind="dump" title={<h1 className="pn-title tf-static">{d.first}</h1>}

@@ -16,7 +16,7 @@ function capture(ctx:ToolContext,i:Row):Row {
  if(i.idempotencyKey){const prior=ctx.db.prepare('SELECT id FROM dumps WHERE idempotency_key=? AND owner_id=?').get(i.idempotencyKey,ctx.ownerId) as Row|undefined;if(prior){ctx.noEvent=true;return getDump(ctx.db,prior.id,ctx.ownerId)!;}}
  // AMBIGUITY: text and note are separate capture fields, but the schema has one verbatim text field; join both with one newline when both exist.
  const text=[i.text,i.note].filter((v:string|undefined)=>v!==undefined&&v!=='').join('\n');
- const dump=insert(ctx,'dumps',{text,captured_at:ctx.now,captured_from:i.from,context_json:i.context?JSON.stringify(i.context):null,is_ask:text.includes('?')?1:0,status:'received',idempotency_key:i.idempotencyKey});ctx.dumpId=dump.id;
+ const dump=insert(ctx,'dumps',{text,captured_at:ctx.now,captured_from:i.from,captured_via:i.via,context_json:i.context?JSON.stringify(i.context):null,is_ask:text.includes('?')?1:0,status:'received',idempotency_key:i.idempotencyKey});ctx.dumpId=dump.id;
  const attachments:Row[]=[...i.urls.map((url:string)=>({kind:'link',url})),...i.attachments];
  for(const media of i.media){const m=insert(ctx,'media',media);attachments.push({kind:media.mime.startsWith('audio/')?'audio':media.mime.startsWith('image/')?'image':'file',mediaId:m.id});}
  for(const [position,attachment] of attachments.entries()){
