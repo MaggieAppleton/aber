@@ -75,7 +75,23 @@ copilot mcp add --transport http aber http://127.0.0.1:3000/mcp
 
 Point them at the example data first by running a second server (`PORT=3001`, `ABER_DATA_DIR=~/aber-example`) and using that URL. `aber_search` and the lists reach only Maggie's own data (owner `maggie`).
 
-For hosting with token auth, `/mcp` is a single path: let a bearer-token check cover `/mcp` (and nothing else) for agent tokens, and pass the header from the client, e.g. `claude mcp add --transport http aber https://HOST/mcp --header "Authorization: Bearer TOKEN"` or `copilot mcp add --transport http aber https://HOST/mcp --header "Authorization: Bearer TOKEN"`.
+When the server is exposed (see below), `/mcp` needs `Authorization: Bearer <ABER_MCP_TOKEN>`: no token gives 401, and the capture or login tokens give 401/403. That token opens `/mcp` and nothing else. Pass it from the client, e.g. `claude mcp add --transport http aber https://HOST/mcp --header "Authorization: Bearer TOKEN"` or `copilot mcp add --transport http aber https://HOST/mcp --header "Authorization: Bearer TOKEN"`.
+
+## Exposing the server: host and token auth
+
+Local use is unchanged: with `HOST` unset the server listens on `127.0.0.1`, auth is **off**, and only `localhost`, `127.0.0.1` and `[::1]` are accepted as the `Host`.
+
+| | Local (loopback, no secrets) | Exposed (`HOST` not loopback) |
+| --- | --- | --- |
+| Auth | Off | Every route except `/healthz`, `/login` and `/api/session` needs a session; `/mcp` needs the MCP token |
+| Start-up | Always starts | Refuses to start unless `ABER_SESSION_SECRET`, `ABER_LOGIN_TOKEN`, `ABER_CAPTURE_TOKEN` and `ABER_MCP_TOKEN` are each 32+ characters and different from one another, and `ABER_ALLOWED_HOSTS` is set. Errors name the variable, never its value |
+| Hosts | Loopback only | Loopback, plus the exact hostnames in `ABER_ALLOWED_HOSTS` (comma-separated, no port). `X-Forwarded-*` is never trusted |
+
+- **Sign in once per device** by opening `https://<host>/login#<ABER_LOGIN_TOKEN>`. The fragment is cleared from the address bar and exchanged for an `aber_session` cookie (`HttpOnly; Secure; SameSite=Strict`, 400 days). `POST /api/session/logout` clears it.
+- **Capture** (iPhone Shortcut) uses `Authorization: Bearer <ABER_CAPTURE_TOKEN>`, only for `POST /api/dumps` and `POST /api/media`.
+- **Agents** use `Authorization: Bearer <ABER_MCP_TOKEN>`, only for `/mcp`. A browser session does not reach `/mcp`.
+- Changing `ABER_SESSION_SECRET` signs every device out. Failed sign-ins are delayed and limited to 10 a minute.
+- Setting all four secrets on loopback turns auth on locally too. `ABER_INSECURE_COOKIES=1` (loopback only) allows a plain-HTTP test sign-in; never set it on a deployment.
 
 ## Check processing quality
 
