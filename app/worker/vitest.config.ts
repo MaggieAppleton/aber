@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { cloudflareTest } from '@cloudflare/vitest-plugin';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 
 const shim = (name: string) => fileURLToPath(new URL(`./shim/${name}`, import.meta.url));
 // Runs the app's own unmodified tests inside a Durable Object: `vitest` gets a per-test-DO harness,
@@ -18,9 +19,19 @@ const redirectAppTests = {
   },
 };
 
+// `import bytes from './x.heic?bytes'` gives a Uint8Array of the file; tests run inside workerd, which has no repo filesystem.
+const bytesImports = {
+  name: 'aber-bytes-imports',
+  enforce: 'pre' as const,
+  load(id: string) {
+    if (!id.endsWith('?bytes')) return null;
+    return `export default Uint8Array.from(atob(${JSON.stringify(readFileSync(id.slice(0, -6)).toString('base64'))}), c => c.charCodeAt(0));`;
+  },
+};
+
 export default defineConfig({
   root: fileURLToPath(new URL('..', import.meta.url)),
-  plugins: [redirectAppTests, cloudflareTest({ wrangler: { configPath: fileURLToPath(new URL('./wrangler.jsonc', import.meta.url)) }, miniflare: { bindings: {
+  plugins: [bytesImports, redirectAppTests, cloudflareTest({ wrangler: { configPath: fileURLToPath(new URL('./wrangler.jsonc', import.meta.url)) }, miniflare: { bindings: {
     HOST: '127.0.0.1', ABER_INSECURE_COOKIES: '1', ABER_ALLOWED_HOSTS: 'aber.example.test',
     ABER_SESSION_SECRET: 'test-session-secret-000000000000001', ABER_LOGIN_TOKEN: 'test-login-token-0000000000000002',
     ABER_CAPTURE_TOKEN: 'test-capture-token-00000000000003', ABER_MCP_TOKEN: 'test-mcp-token-0000000000000000004',

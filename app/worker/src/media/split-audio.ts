@@ -52,7 +52,7 @@ interface Unit { at: number; len: number; seconds: number; cost: number; cuttabl
  * quietest cuttable unit within the lookback window. `fill` lets a format compute `cost` lazily for just that window.
  */
 async function plan(units: Unit[], options: Required<SplitOptions>, headerBytes: number, fill?: (from: number, to: number) => Promise<void>): Promise<[number, number][]> {
-  const limit = options.maxBytes - headerBytes - SAFETY;
+  const limit = options.maxBytes - headerBytes - Math.min(SAFETY, options.maxBytes / 20);
   const timed = units.some(unit => unit.seconds > 0);
   const result: [number, number][] = [];
   for (let from = 0; from < units.length;) {
@@ -125,13 +125,17 @@ async function* splitMp3(read: Reader, size: number, options: Required<SplitOpti
     if (length < 4 || o + length > size) break;
     let cost = length;
     if (layer === 1) {
-      // Layer III: global_gain tracks loudness even in constant-bitrate files (where part2_3_length and frame size stay flat).
+      // Layer III: frame size is flat in constant-bitrate files, so use the side info: nothing coded is silence, otherwise a lower global_gain is a quieter signal.
       const mono = (h[3]! >> 6) === 3; const side = await read(o + 4 + (protectedByCrc ? 2 : 0), mono ? 17 : 32);
       const first = (mpeg1 ? 9 + (mono ? 5 : 3) : 8 + (mono ? 1 : 2)) + (mpeg1 ? (mono ? 1 : 2) * 4 : 0);
       const channels = mono ? 1 : 2; const granuleBits = mpeg1 ? 59 : 63;
-      cost = bitsAt(side, first + 21, 8) + (mpeg1 ? bitsAt(side, first + channels * granuleBits + 21, 8) : 0);
+      const granule = (at: number) => bitsAt(side, at, 12) === 0 ? 0 : bitsAt(side, at + 21, 8); // no coded data = digital silence
+      cost = granule(first) + (mpeg1 ? granule(first + channels * granuleBits) : 0);
     }
-    units.push({ at: o, len: length, seconds: samples / rate, cost });
+    const infoAt = 4 + (protectedByCrc ? 2 : 0) + (mpeg1 ? ((h[3]! >> 6) === 3 ? 17 : 32) : ((h[3]! >> 6) === 3 ? 9 : 17));
+    const marker = !units.length ? tag(await read(o + infoAt, 4), 0) : '';
+    // The Xing/Info frame states the whole file's length, which would be wrong for a piece, so pieces leave it out.
+    if (marker !== 'Xing' && marker !== 'Info') units.push({ at: o, len: length, seconds: samples / rate, cost });
     o += length;
   }
   if (!units.length) throw new UnsupportedAudioError('No MP3 audio frames found');
@@ -252,7 +256,8 @@ async function* splitFlac(read: Reader, size: number, options: Required<SplitOpt
   }
   if (!streamInfo || streamInfo.length < 34) throw new UnsupportedAudioError('This FLAC file has no stream info');
   const rate = (streamInfo[10]! << 12) | (streamInfo[11]! << 4) | (streamInfo[12]! >> 4);
-  const minFrame = Math.max(16, (streamInfo[4]! << 16) | (streamInfo[5]! << 8) | streamInfo[6]!);
+  const declaredMin = (streamInfo[4]! << 16) | (streamInfo[5]! << 8) | streamInfo[6]!;
+  const minFrame = declaredMin > 0 ? declaredMin : 16; // no frame starts closer than this, which keeps false header matches inside a frame out
   const header = (() => { // 'fLaC' + only STREAMINFO (marked last), with the total sample count and checksum cleared since pieces are partial
     const info = streamInfo!.slice(0, 34); info.fill(0, 14, 34); info[13] &= 0xf0;
     return concat([ascii('fLaC'), new Uint8Array([0x80, 0, 0, 34]), info]);
