@@ -13,6 +13,7 @@ import { captureHandler, type ToolRegistry } from './capture.js';
 import { fetchArticle } from '../agents/fetch-article.js';
 import { mediaUploadHandler } from './uploads.js';
 import { isLocalRequest } from './local-request.js';
+import { mcpHandler } from './mcp.js';
 
 type Options = { dataDir?: string; chat?: (body: unknown) => Promise<Response> | Response };
 export function createApp(db: Database.Database, tools: ToolRegistry, options: Options = {}) {
@@ -30,6 +31,8 @@ export function createApp(db: Database.Database, tools: ToolRegistry, options: O
     }
     await next();
   });
+  app.use('/mcp', bodyLimit({ maxSize: 1024 * 1024, onError: c => c.json({ error: 'Request too large' }, 413) }));
+  app.all('/mcp', mcpHandler(db));
   app.use('/api/*', bodyLimit({ maxSize: config.maxCaptureBytes, onError: c => c.json({ error: 'A dump can be up to 250 MB' }, 413) }));
   app.get('/healthz', c => c.json({ ok: true }));
   const previews = new Map<string, { title: string; at: number }>();

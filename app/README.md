@@ -49,6 +49,33 @@ app/scripts/local-service.sh restart | stop | start | status | logs | uninstall
 
 Logs: `~/Library/Logs/Aber/aber.log`. Real entries are not backed up automatically; use `npm run backup` (see `app/backups/`).
 
+## Use Aber from an agent (MCP, read and search only)
+
+The server speaks MCP over Streamable HTTP at `http://127.0.0.1:3000/mcp` (use your server's port). It is stateless and read-only: seven tools, no write tool.
+
+| Tool | Use |
+| --- | --- |
+| `aber_search` | Substring search across themes, theories, signals, dumps and prototypes (optional `kind`). No model is called and nothing is spent. Binned dumps are excluded. |
+| `aber_get` | Full detail for one `kind` (`theme`, `theory`, `signal`, `dump`, `prototype`) and `id`. |
+| `aber_list_themes`, `aber_list_theories`, `aber_list_signals`, `aber_list_dumps`, `aber_list_prototypes` | Brief lists. Theories filter by `themeId`/`status`; signals page with `cursor`, `since`, `until`; dumps take `bin`. |
+
+It keeps the same loopback `Host` and `Origin` guards as the rest of the server; a foreign `Host` or any non-local `Origin` gets a 403. Connect to a server that is already running:
+
+```sh
+# Claude Code
+claude mcp add --transport http aber http://127.0.0.1:3000/mcp
+
+# Codex
+codex mcp add aber --url http://127.0.0.1:3000/mcp
+
+# GitHub Copilot CLI
+copilot mcp add --transport http aber http://127.0.0.1:3000/mcp
+```
+
+Point them at the example data first by running a second server (`PORT=3001`, `ABER_DATA_DIR=~/aber-example`) and using that URL. `aber_search` and the lists reach only Maggie's own data (owner `maggie`).
+
+For hosting with token auth, `/mcp` is a single path: let a bearer-token check cover `/mcp` (and nothing else) for agent tokens, and pass the header from the client, e.g. `claude mcp add --transport http aber https://HOST/mcp --header "Authorization: Bearer TOKEN"` or `copilot mcp add --transport http aber https://HOST/mcp --header "Authorization: Bearer TOKEN"`.
+
 ## Check processing quality
 
 The approved processing rollout favors its lower cost despite slower completion. Regularly review a small sample rather than treating Jev confidence or fake eval passes as proof of accurate gists and filings:
