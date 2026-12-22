@@ -1,0 +1,5 @@
+/* The read-only snapshot: nothing here can be changed, so nothing looks changeable. */
+[data-public] .pn-edit { cursor: text; }
+[data-public] .pn-edit:empty { display: none; }
+[data-public] .pn-status button { pointer-events: none; }
+[data-public] .pn-status button:not([aria-checked="true"]) { display: none; }

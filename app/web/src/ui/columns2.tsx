@@ -11,17 +11,20 @@ import { lineage, key, type Kind } from "./graph";
 import { DraftEdgeFor } from "./draft-edge";
 import { ObjectPane, SignalDetail, Claim, ThemeName, ProtoName, ProtoStatus, TheoryConf, type ObjKind, type PaneNav } from "./panes";
 
+import { PUBLIC } from "../data/public";
 const EASE = [0.16, 1, 0.3, 1] as const;
 const SPRING = { type: "spring", stiffness: 420, damping: 40 } as const;
 export type Fold = "rails" | "dots";
 
-const COLS: { kind: Kind; icon: IconName; name: string; width: number }[] = [
+const ALL_COLS: { kind: Kind; icon: IconName; name: string; width: number }[] = [
   { kind: "dump", icon: "dump", name: "Dumps", width: 250 },
   { kind: "signal", icon: "signal", name: "Signals", width: 290 },
   { kind: "theme", icon: "theme", name: "Themes", width: 230 },
   { kind: "theory", icon: "theory", name: "Theories", width: 300 },
   { kind: "prototype", icon: "prototype", name: "Prototypes", width: 220 },
 ];
+/** The published snapshot has no dumps. */
+const COLS = PUBLIC ? ALL_COLS.filter(c => c.kind !== "dump") : ALL_COLS;
 const RAIL = 44;
 
 /** The width the columns need beside an open stock: its own column (and any unfolded flow's) wide, the rest rails. */

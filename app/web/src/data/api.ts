@@ -1,8 +1,10 @@
+import { PUBLIC } from "./public";
 export class ApiError extends Error {
   constructor(message: string, public status: number) { super(message); }
 }
 
 export async function request<T = any>(path: string, options?: RequestInit): Promise<T> {
+  if (PUBLIC && options?.method && options.method !== "GET") throw new ApiError("This copy is read-only", 405);
   const response = await fetch(path, options);
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new ApiError(body.error?.message ?? body.error ?? body.message ?? `Request failed (${response.status})`, response.status);

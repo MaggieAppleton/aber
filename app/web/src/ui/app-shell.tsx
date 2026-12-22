@@ -25,6 +25,7 @@ import "../app/production.css";
 import "../app/hit-areas.css";
 import "./surface-patterns.css";
 import "./grammar.css";
+import { PUBLIC } from "../data/public";
 
 export const APP_W = 1360, APP_H = 820;
 const EASE = [0.16, 1, 0.3, 1] as const;
@@ -161,7 +162,7 @@ export function AppShell({ initial = "default" }: { initial?: View }) {
     const browseEvent=(e:Event)=>{const {kind,id}=(e as CustomEvent).detail;if(viewRef.current==="default"&&(kind==="signal"||kind==="dump")){tf.open(kind as ItemKind,id);return;}closeObj();setView("columns");setUnfolded(id);if(kind==="signal")markRead("signal",id);};
     const pop=()=>{ const state=stateFromUrl(); setView(phone ? "default" : state.view); setOpenState(state.open); tf.fromUrl(); };
     const blur=()=>flushEdit();
-    const find=(e: KeyboardEvent)=>{ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k") {e.preventDefault(); void findObjects();} };
+    const find=(e: KeyboardEvent)=>{ if(!PUBLIC&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==="k") {e.preventDefault(); void findObjects();} };
     window.addEventListener("aber:browse",browseEvent);window.addEventListener("aber:open",openEvent); window.addEventListener("aber:close",closeEvent);window.addEventListener("popstate",pop);window.addEventListener("keydown",find);document.addEventListener("focusout",blur);
     return ()=>{window.removeEventListener("aber:browse",browseEvent);window.removeEventListener("aber:open",openEvent);window.removeEventListener("aber:close",closeEvent);window.removeEventListener("popstate",pop);window.removeEventListener("keydown",find);document.removeEventListener("focusout",blur);};
   },[phone]);
@@ -197,8 +198,8 @@ export function AppShell({ initial = "default" }: { initial?: View }) {
       if(document.querySelector(".ab-dialog"))return;
       const mod = e.metaKey || e.ctrlKey;
       if (mod && /^[1-4]$/.test(e.key)) { e.preventDefault(); if (!phone) switchRef.current(VIEWS[+e.key - 1].id); return; }
-      if (mod && e.shiftKey && e.key.toLowerCase() === "l") { e.preventDefault(); if (live.current.s.open) api.close(); setLogOpen(!live.current.logOpen); return; }
-      if (mod && e.key.toLowerCase() === "j") { e.preventDefault(); live.current.s.open ? api.close() : api.open(); return; }
+      if (!PUBLIC && mod && e.shiftKey && e.key.toLowerCase() === "l") { e.preventDefault(); if (live.current.s.open) api.close(); setLogOpen(!live.current.logOpen); return; }
+      if (!PUBLIC && mod && e.key.toLowerCase() === "j") { e.preventDefault(); live.current.s.open ? api.close() : api.open(); return; }
       // ⌘[ / ⌘] (or ⌥← / ⌥→ outside text) widen or narrow the pane by one stop, while focus is in the pane.
       const inPane = e.target instanceof Element && !!e.target.closest(".as-pane");
       if (inPane && live.current.open && ((e.metaKey && (e.key === "[" || e.key === "]")) || (e.altKey && !mod && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !isTyping(e.target)))) {
@@ -206,7 +207,7 @@ export function AppShell({ initial = "default" }: { initial?: View }) {
       }
       if(frame.current?.dataset.view!=="default"&&(inPane||stack.current.at(-1)==="pane")&&!live.current.s.picking&&live.current.s.rec==null&&!mod&&!e.altKey&&!e.shiftKey&&!isTyping(e.target)&&live.current.open&&["a"].includes(e.key.toLowerCase())){
         const object=live.current.open,row=rowFor(object.kind,object.id);
-        if(row&&(row.status==="draft"||row.draft)){e.preventDefault();act("acceptDraft",{kind:object.kind,id:object.id});return;}
+        if(!PUBLIC&&row&&(row.status==="draft"||row.draft)){e.preventDefault();act("acceptDraft",{kind:object.kind,id:object.id});return;}
       }
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const { s: st, open: o, unfolded: u } = live.current;
@@ -303,10 +304,10 @@ export function AppShell({ initial = "default" }: { initial?: View }) {
         </nav>}
         {error && <div role="alert" className="ab-error">{error}<button onClick={()=>{clearError();void (failedEditsCount()?retryFailedEdits():refresh());}}>{failedEditsCount()?"Retry saving":"Retry"}</button><TooltipButton onClick={clearError} aria-label="Dismiss error"><Icon name="x" size={14}/></TooltipButton></div>}
         {loading && <div className="ab-loading" role="status">Loading Aber…</div>}
-        <DialogHost/>
-        <DumpOrAsk s={s} api={api} w={APP_W} h={APP_H} frameRef={frame} sees={sees} keys={false} closeOnClickAway={false}
+        {!PUBLIC && <DialogHost/>}
+        {!PUBLIC && <DumpOrAsk s={s} api={api} w={APP_W} h={APP_H} frameRef={frame} sees={sees} keys={false} closeOnClickAway={false}
           log={{ open: logOpen, onToggle: () => setLogOpen(!logOpen), status: logStatus(dumpLog.entries),
-            panel: <DumpLog entries={dumpLog.entries} bin={dumpLog.bin} api={dumpLog.api} onClose={() => setLogOpen(false)} /> }} />
+            panel: <DumpLog entries={dumpLog.entries} bin={dumpLog.bin} api={dumpLog.api} onClose={() => setLogOpen(false)} /> }} />}
       </div>
     </MotionConfig>
   );

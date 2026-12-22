@@ -17,6 +17,7 @@ import { Tripwire, tripState, type Decision } from "./tripwire";
 import { tripFor } from "./trips";
 import { ConfidenceSpark, type SparkVariant } from "./confidence-spark";
 import { ConfidenceControl } from "./confidence-control";
+import { PUBLIC } from "../data/public";
 import { RetirementNotice, retirementLabel } from "./object-status";
 /** Retire is rare and destructive, so it carries a label (03 rule 8) and the archive glyph. */
 const RetireButton = ({ label, onClick }: { label: string; onClick: () => void }) => <button type="button" className="ab-btn quiet" aria-label={label} onClick={onClick}><Icon name="archive" size={14} />Retire</button>;
@@ -114,7 +115,7 @@ export function SignalDetail({ s, onOpen, onDump, context }: { s: Signal; onOpen
         {origins.map(dump=><button key={dump!.id} className="pn-chip pn-origin" title={dump!.text??dump!.first} onClick={()=>onDump?onDump(dump!.id):inspectDump(dump!.id)}><DumpIcon d={dump as any}/><span>{dump!.first??dump!.text?.split("\n")[0]??"Voice note"}</span></button>)}
       </div>
       <div className="pn-chips">{json<any[]>(rowFor("signal",s.id)?.sources,[]).map((source,i)=>source.url ? <a key={source.id??i} className="pn-chip" href={source.url} target="_blank" rel="noreferrer"><Icon name="link" size={12}/>{source.title??source.url}</a> : <span key={i} className="ap-muted">{source.author??"Own observation"}</span>)}</div>
-      <div className="pn-chips"><IconButton icon="merge" label="Merge signal" onClick={()=>void mergeSignal(s.id)}/>{context&&THEORIES.some(t=>t.id===context)&&<IconButton icon="minus" label="Remove evidence" onClick={()=>act("unlinkEvidence",{signalId:s.id,theoryId:context})}/>}<IconButton icon="minus" label="Unfile from a theme" onClick={async()=>{const themeId=await ask({title:"Unfile signal",choices:s.themes.map(id=>({id,label:world.themes.find(t=>t.id===id)?.name??"",kind:"theme"}))});if(themeId)act("unfileSignal",{signalId:s.id,themeId});}}/>{world.merges.filter(m=>field(m,"survivorId")===s.id&&!field(m,"undoneAt")).map(m=><button key={m.id} className="ap-btn" onClick={()=>act("undoMerge",{id:m.id})}>Undo merge</button>)}<IconButton icon="plus" label="File in a theme" onClick={async()=>{const id=await ask({title:"File signal",choices:world.themes.map(t=>({id:t.id,label:t.name,kind:"theme"}))});if(id)act("fileSignal",{signalId:s.id,themeId:id});}}/><IconButton icon="trash" label="Discard signal" onClick={()=>act("discardSignal",{id:s.id})}/></div>
+      {!PUBLIC && <div className="pn-chips"><IconButton icon="merge" label="Merge signal" onClick={()=>void mergeSignal(s.id)}/>{context&&THEORIES.some(t=>t.id===context)&&<IconButton icon="minus" label="Remove evidence" onClick={()=>act("unlinkEvidence",{signalId:s.id,theoryId:context})}/>}<IconButton icon="minus" label="Unfile from a theme" onClick={async()=>{const themeId=await ask({title:"Unfile signal",choices:s.themes.map(id=>({id,label:world.themes.find(t=>t.id===id)?.name??"",kind:"theme"}))});if(themeId)act("unfileSignal",{signalId:s.id,themeId});}}/>{world.merges.filter(m=>field(m,"survivorId")===s.id&&!field(m,"undoneAt")).map(m=><button key={m.id} className="ap-btn" onClick={()=>act("undoMerge",{id:m.id})}>Undo merge</button>)}<IconButton icon="plus" label="File in a theme" onClick={async()=>{const id=await ask({title:"File signal",choices:world.themes.map(t=>({id:t.id,label:t.name,kind:"theme"}))});if(id)act("fileSignal",{signalId:s.id,themeId:id});}}/><IconButton icon="trash" label="Discard signal" onClick={()=>act("discardSignal",{id:s.id})}/></div>}
     </div>
   );
 }
@@ -180,16 +181,16 @@ export function TheoryPane({ id, nav }: { id: string; nav: PaneNav }) {
       <div className="ab-top">
         {nav.back}
         {t.draft && <Decide dismiss="Discard" acceptKey="a" acceptTitle="Accept (A)" onDismiss={() => act("discardDraft", { kind: "theory", id })} onAccept={acceptDraft} />}
-        <span className="ab-tools"><IconButton icon="plus" label="Add a relationship" onClick={() => void addRelation()} /><RetireButton label="Retire theory" onClick={() => void retireObject("theory", id)} /></span>
+        {!PUBLIC && <span className="ab-tools"><IconButton icon="plus" label="Add a relationship" onClick={() => void addRelation()} /><RetireButton label="Retire theory" onClick={() => void retireObject("theory", id)} /></span>}
       </div>
       <FullHead kind="theory" draft={t.draft} eyebrow={t.draft ? <DraftFrom id={id} onOpen={onOpen} /> : undefined}
         title={<Editable as="h1" className="pn-title" value={edit.claim} onChange={claim => set({ claim })} singleLine aria-label="Claim" data-draft={t.draft ? "" : undefined} />}
         keyLine={<>
-          {!t.draft && <span className="ab-key ab-conf"><ConfidenceControl value={conf} onChange={confidence => set({ confidence })} /><ConfidenceSpark stances={stancesFor(id, edit.log, edit.confidence)} variant={SPARK} /></span>}
+          {!t.draft && <span className="ab-key ab-conf">{PUBLIC ? <Meter n={conf} /> : <ConfidenceControl value={conf} onChange={confidence => set({ confidence })} />}<ConfidenceSpark stances={stancesFor(id, edit.log, edit.confidence)} variant={SPARK} /></span>}
           <span className="ab-key pn-year" aria-label="Happens by">
-            <TooltipButton className="pn-step" aria-label="Earlier" tooltip="Earlier" onClick={() => set({ horizon: edit.horizon - 1 })}><Icon name="chevronLeft" size={16} /></TooltipButton>
+            {!PUBLIC && <TooltipButton className="pn-step" aria-label="Earlier" tooltip="Earlier" onClick={() => set({ horizon: edit.horizon - 1 })}><Icon name="chevronLeft" size={16} /></TooltipButton>}
             <span className="ap-num pn-field-val">{edit.horizon}</span>
-            <TooltipButton className="pn-step" aria-label="Later" tooltip="Later" onClick={() => set({ horizon: edit.horizon + 1 })}><Icon name="chevron" size={16} /></TooltipButton>
+            {!PUBLIC && <TooltipButton className="pn-step" aria-label="Later" tooltip="Later" onClick={() => set({ horizon: edit.horizon + 1 })}><Icon name="chevron" size={16} /></TooltipButton>}
           </span>
         </>} />
       <RetirementNotice row={rowFor("theory",id)}/>
@@ -204,7 +205,7 @@ export function TheoryPane({ id, nav }: { id: string; nav: PaneNav }) {
         const items = ev.filter(s => s.evidence.find(e => e.theory === id)!.stance === st && !blocked.has(s.id));
         const name = st === "supports" ? "Supports" : "Undermines";
         return (
-          <Section key={st} label={name} n={items.length} add={<TooltipButton className="pn-step" aria-label={st === "supports" ? "Add supporting evidence" : "Add undermining evidence"} tooltip={st === "supports" ? "Add supporting evidence" : "Add undermining evidence"} onClick={() => void linkObject("evidence",id,st)}><Icon name="plus" size={16} /></TooltipButton>}>
+          <Section key={st} label={name} n={items.length} add={PUBLIC ? undefined : <TooltipButton className="pn-step" aria-label={st === "supports" ? "Add supporting evidence" : "Add undermining evidence"} tooltip={st === "supports" ? "Add supporting evidence" : "Add undermining evidence"} onClick={() => void linkObject("evidence",id,st)}><Icon name="plus" size={16} /></TooltipButton>}>
             <div className="ab-rows pn-col">
               {sugs.map(s => <EvidenceBlock key={s.id} suggestion={s} onOpen={onOpen} context={id} />)}
               {items.map(s => (
@@ -232,7 +233,7 @@ export function ThemePane({ id, nav }: { id: string; nav: PaneNav }) {
       <div className="ab-top">
         {nav.back}
         {rowFor("theme",id)?.status==="draft"&&<Decide dismiss="Discard" acceptKey="a" acceptTitle="Accept draft theme (A)" onDismiss={()=>act("discardDraft",{kind:"theme",id})} onAccept={()=>act("acceptDraft",{kind:"theme",id})} />}
-        <span className="ab-tools"><RetireButton label="Retire theme" onClick={()=>void retireObject("theme",id)}/></span>
+        {!PUBLIC && <span className="ab-tools"><RetireButton label="Retire theme" onClick={()=>void retireObject("theme",id)}/></span>}
       </div>
       <ThemeHead id={id} />
       <RetirementNotice row={rowFor("theme",id)}/>
@@ -241,7 +242,7 @@ export function ThemePane({ id, nav }: { id: string; nav: PaneNav }) {
       <Section label="Theories" n={theoriesIn(id).length}>
       <div className="pn-cards pn-deck">
         {theoriesIn(id).map(t => <TheoryTile key={t.id} id={t.id} deck onClick={() => nav.onOpen("theory", t.id)} />)}
-        <button type="button" className="ab-slot" onClick={()=>void createObject("theory",id)}><Icon name="plus" size={14} />State a theory</button>
+        {!PUBLIC && <button type="button" className="ab-slot" onClick={()=>void createObject("theory",id)}><Icon name="plus" size={14} />State a theory</button>}
       </div>
       </Section>
       <Section label="Signals" n={ss.length}>
@@ -331,7 +332,7 @@ export function PrototypePane({ id, nav }: { id: string; nav: PaneNav }) {
       <Editable className="pn-body" value={edit.body} onChange={body => set({ body })} placeholder="What it is and what you learned" aria-label="Notes" />
       <hr className="ab-div" />
       <Section label="Tests" n={p.theories.length}><div className="ab-rows">{p.theories.map(t => <RelRow key={t} kind="theory" id={t} draft={theory(t).draft} name={<Claim id={t}/>} kv={retirementLabel(rowFor("theory",t)) ? <span>{retirementLabel(rowFor("theory",t))}</span> : undefined} onClick={() => nav.onOpen("theory", t)} />)}</div></Section>
-      <div className="pn-chips">{json<any[]>(raw?.links??raw?.links_json,[]).map((link,i)=><a key={i} className="pn-chip" href={typeof link==="string"?link:link.url} target="_blank" rel="noreferrer"><Icon name="link" size={12}/>{typeof link==="string"?link:link.title??link.url}</a>)}<IconButton icon="link" label="Add link" onClick={async()=>{const url=await ask({title:"Add link",field:"URL"});if(url)act("editPrototype",{id,links:[...json<any[]>(raw?.links??raw?.links_json,[]),{url}]});}}/><IconButton icon="theory" label="Add theory to test" onClick={async()=>{const theoryId=await ask({title:"Tests",choices:THEORIES.map(t=>({id:t.id,label:t.claim,kind:"theory"}))});if(theoryId)act("linkPrototypeTheory",{prototypeId:id,theoryId});}}/><IconButton icon="paperclip" label="Attach media" onClick={()=>mediaInput.current?.click()}/><input ref={mediaInput} aria-label="Attach prototype media" type="file" accept="image/*,video/*" hidden onChange={async e=>{const file=e.target.files?.[0];if(!file||uploading)return;setUploading(true);try{const media=await uploadMedia(file);await mutate("attachPrototypeMedia",{prototypeId:id,mediaId:media.id,position:json<any[]>(raw?.media,[]).length});}catch(error){reportError(error);}finally{setUploading(false);if(mediaInput.current)mediaInput.current.value="";}}}/>{uploading&&<span role="status" className="ap-muted">Uploading media…</span>}</div>
+      <div className="pn-chips">{json<any[]>(raw?.links??raw?.links_json,[]).map((link,i)=><a key={i} className="pn-chip" href={typeof link==="string"?link:link.url} target="_blank" rel="noreferrer"><Icon name="link" size={12}/>{typeof link==="string"?link:link.title??link.url}</a>)}{!PUBLIC&&<><IconButton icon="link" label="Add link" onClick={async()=>{const url=await ask({title:"Add link",field:"URL"});if(url)act("editPrototype",{id,links:[...json<any[]>(raw?.links??raw?.links_json,[]),{url}]});}}/><IconButton icon="theory" label="Add theory to test" onClick={async()=>{const theoryId=await ask({title:"Tests",choices:THEORIES.map(t=>({id:t.id,label:t.claim,kind:"theory"}))});if(theoryId)act("linkPrototypeTheory",{prototypeId:id,theoryId});}}/><IconButton icon="paperclip" label="Attach media" onClick={()=>mediaInput.current?.click()}/><input ref={mediaInput} aria-label="Attach prototype media" type="file" accept="image/*,video/*" hidden onChange={async e=>{const file=e.target.files?.[0];if(!file||uploading)return;setUploading(true);try{const media=await uploadMedia(file);await mutate("attachPrototypeMedia",{prototypeId:id,mediaId:media.id,position:json<any[]>(raw?.media,[]).length});}catch(error){reportError(error);}finally{setUploading(false);if(mediaInput.current)mediaInput.current.value="";}}}/>{uploading&&<span role="status" className="ap-muted">Uploading media…</span>}</>}</div>
     </div>
   );
 }

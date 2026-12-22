@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { callTool, request } from "./api";
+import { PUBLIC } from "./public";
 
 export type Row = Record<string, any>;
 export type World = { themes: Row[]; theories: Row[]; signals: Row[]; dumps: Row[]; prototypes: Row[]; suggestions: Row[]; merges: Row[]; [key: string]: any };
@@ -33,7 +34,7 @@ export async function refresh() {
         refreshAgain = false;
         const requestedAt = writeVersion;
         try {
-          const value = await request("/api/world");
+          const value = await request(PUBLIC ? "./world.json" : "/api/world");
           const data = value.world ?? value;
           const signals: Row[] = Array.isArray(data.signals) ? [...data.signals] : [];
           let page = data.signalPage;
@@ -60,6 +61,7 @@ export async function refresh() {
 }
 
 async function performMutation<T>(name: string, input: Record<string, unknown>, receive?: (output: T) => void): Promise<T> {
+  if (PUBLIC) throw new Error("This copy is read-only");
   try { const output = await callTool<T>(name, input); writeVersion++; receive?.(output); await refresh(); return output; }
   catch (cause) { reportError(cause); throw cause; }
 }
@@ -70,10 +72,11 @@ export function mutateObject(kind:string,id:string,name:string,input:Record<stri
     receiveObject(kind,id,row);
   });
 }
-export function act(name: string, input: Record<string, unknown>) { void mutate(name, input).catch(() => {}); }
+export function act(name: string, input: Record<string, unknown>) { if (PUBLIC) return; void mutate(name, input).catch(() => {}); }
 
 export async function connect() {
   await refresh();
+  if (PUBLIC) return () => {};
   stream = new EventSource("/api/events/stream");
   const changed = (event?: Event) => {
     if (event && "data" in event && typeof event.data === "string") {
@@ -102,6 +105,7 @@ function receiveObject(kind:string,id:string,row:Row) {
     dataVersion++;updates.forEach(listener=>listener());emit();
 }
 export async function loadObject(kind:string,id:string) {
+  if(PUBLIC)return;
   const requestedAt=dataVersion;
   try {
     const row=await request(`/api/objects/${kind}/${encodeURIComponent(id)}`);
@@ -112,6 +116,7 @@ export async function loadObject(kind:string,id:string) {
 
 const markingSeen=new Set<string>();
 export function markRead(kind:string,id:string) {
+  if(PUBLIC)return;
   const key=`${kind}:${id}`;
   if(markingSeen.has(key)||field(rowFor(kind,id)??{},"seenAt")!=null)return;
   markingSeen.add(key);

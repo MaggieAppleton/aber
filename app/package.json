@@ -19,6 +19,7 @@
     "db:migrate": "node --import tsx server/src/db/migrate-cli.ts",
     "seed": "node --import tsx server/src/seed.ts",
     "seed:demo": "node --import tsx server/src/db/demo-seed-cli.ts",
+    "export:public": "node --import tsx scripts/export-public.ts",
     "backup": "node --import tsx scripts/backup.ts",
     "review:processing": "node --import tsx scripts/processing-quality.ts",
     "smoke:providers": "node --import tsx server/src/agents/smoke.ts",

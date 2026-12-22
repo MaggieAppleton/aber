@@ -4,6 +4,7 @@ import type { Stance } from "./histories";
 import type { Decision } from "./tripwire";
 import { tripFor } from "./trips";
 import { mutateObject, emit, onWorld, rowFor, subscribe } from "../data/live";
+import { PUBLIC } from "../data/public";
 import { EditQueue, type EditOperation, type EditPatch } from "../data/edit-queue";
 export type Edits = {
   theory: { claim: string; body: string; tripwire: string; confidence: number | null; horizon: number; decisions: Record<string,Decision>; log: Stance[] };
@@ -54,6 +55,7 @@ export function changedEditFields<T extends object>(previous:T,patch:Partial<T>)
   return Object.fromEntries(Object.entries(patch).filter(([field,value])=>previous[field as keyof T]!==value)) as Partial<T>;
 }
 export function setEdit<K extends EditKind>(kind: K,id: string,patch: Partial<Edits[K]>) {
+  if (PUBLIC) return;
   const key = `${kind}:${id}`,prev = getEdit(kind,id);
   patch=changedEditFields(prev,patch);if(!Object.keys(patch).length)return;
   queue.set(key,patch);

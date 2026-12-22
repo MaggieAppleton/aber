@@ -1,3 +1,4 @@
+import { PUBLIC } from "../data/public";
 import { TooltipButton } from "./tooltip";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -90,6 +91,7 @@ export function Tripwire(p: TripwireProps) {
       {"I'd change my mind if "}
     </span>
   );
+  if (PUBLIC && p.state === "empty") return null;
   if (p.state === "empty") return (
     <div className="tw-tc" role="group" aria-label={NAME} ref={box}>
       <div className="tw-tc-line tw-tc-blankline">
@@ -106,7 +108,7 @@ export function Tripwire(p: TripwireProps) {
           data-tripped={tripped ? "" : undefined} />
         {/* The full stop and whatever follows it stay together, so a mark never wraps onto a line by itself. */}
         <span className="tw-tc-end">.
-          {p.state === "watching" && <span className="tw-tc-after"><Watch /></span>}
+          {p.state === "watching" && !PUBLIC && <span className="tw-tc-after"><Watch /></span>}
           {tripped && (
             <TooltipButton className="tw-tc-flag" aria-expanded={open} onClick={() => setOpen(o => !o)} tooltip={live.length === 1 ? "1 signal matches" : `${live.length} signals match`} aria-label={live.length === 1 ? "1 signal matches" : `${live.length} signals match`}>
               <span className="ab-count">{live.length}</span>

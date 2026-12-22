@@ -12,13 +12,14 @@ import { ask, createObject, findObjects } from "../app/dialogs";
 import { mergeSignal } from "../app/signal-merge";
 import { tripFor } from "./trips";
 import "./type-first.css";
+import { PUBLIC } from "../data/public";
 
 export type TFType = "briefing" | "theme" | "theory" | "prototype" | "signal" | "dump";
 export type ItemKind = Exclude<TFType, "briefing">;
 export type TFRoute = { type: TFType; sel: Partial<Record<ItemKind, string>> };
 type BackStep = { route: TFRoute; scroll: number; label: string };
 
-const TYPES: { id: TFType; name: string; one?: string }[] = [
+const ALL_TYPES: { id: TFType; name: string; one?: string }[] = [
   { id: "briefing", name: "Briefing" },
   { id: "theme", name: "Themes", one: "theme" },
   { id: "theory", name: "Theories", one: "theory" },
@@ -26,7 +27,10 @@ const TYPES: { id: TFType; name: string; one?: string }[] = [
   { id: "signal", name: "Signals" },
   { id: "dump", name: "Dumps" },
 ];
-const ITEM_KINDS: ItemKind[] = ["theme", "theory", "prototype", "signal", "dump"];
+/** The published snapshot has no briefing and no dumps. */
+const TYPES = PUBLIC ? ALL_TYPES.filter(t => t.id !== "briefing" && t.id !== "dump") : ALL_TYPES;
+const HOME: TFType = PUBLIC ? "theory" : "briefing";
+const ITEM_KINDS: ItemKind[] = PUBLIC ? ["theme", "theory", "prototype", "signal"] : ["theme", "theory", "prototype", "signal", "dump"];
 const isItemKind = (k: string | null): k is ItemKind => !!k && (ITEM_KINDS as string[]).includes(k);
 const PANE_KINDS: string[] = ["theme", "theory", "prototype"];
 const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -39,7 +43,7 @@ export function routeFromUrl(): TFRoute {
   const open = p.get("open"), colon = open?.indexOf(":") ?? -1;
   if (!type && open && colon > 0 && isItemKind(open.slice(0, colon))) { const k = open.slice(0, colon) as ItemKind; return { type: k, sel: { [k]: open.slice(colon + 1) } }; }
   if (isItemKind(type)) return { type, sel: item ? { [type]: item } : {} };
-  return { type: "briefing", sel: {} };
+  return { type: HOME, sel: {} };
 }
 export function writeRoute(params: URLSearchParams, r: TFRoute) {
   params.set("type", r.type);
@@ -181,7 +185,7 @@ function TypeRail({ route, onSelect }: { route: TFRoute; onSelect: (t: TFType) =
   const working = world.dumps.some(d => ["processing", "received", "transcribing"].includes(d.status));
   const failed = world.dumps.some(d => d.status === "failed" && !field(d, "deletedAt"));
   return <aside className="tf-rail" aria-label="Types">
-    <div className="tf-brand"><span>Aber</span><IconButton icon="search" label="Find (⌘K)" onClick={() => void findObjects()} /></div>
+    <div className="tf-brand"><span>Aber</span>{!PUBLIC && <IconButton icon="search" label="Find (⌘K)" onClick={() => void findObjects()} />}</div>
     <nav className="tf-types">
       {TYPES.map(t => <button key={t.id} type="button" className="tf-type" aria-current={route.type === t.id ? "page" : undefined} onClick={() => onSelect(t.id)}>
         <span className="tf-tw"><Tile kind={t.id as TileKind} />{t.id === "dump" && failed && <i className="tf-fail" role="img" aria-label="A dump failed" />}</span>
@@ -246,7 +250,7 @@ function ItemList({ type, groups, current, q, setQ, themeFilter, setThemeFilter,
   const visible = groups.filter(g => g.rows.length);
   return <section className="tf-list" aria-label={t.name}>
     <div className="tf-lhead"><span className="tf-lname">{t.name}</span><span className="tf-n ap-num">{total}</span>
-      {t.one && <IconButton icon="plus" label={`New ${t.one}`} onClick={() => void createObject(type as any)} />}</div>
+      {t.one && !PUBLIC && <IconButton icon="plus" label={`New ${t.one}`} onClick={() => void createObject(type as any)} />}</div>
     {searchable && <div className="tf-tools">
       <label className="tf-search"><Icon name="search" size={14} /><input type="search" value={q} placeholder={`Find a ${type}`} aria-label={`Find a ${type}`}
         onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === "Escape" && q) { e.preventDefault(); e.stopPropagation(); setQ(""); } }} /></label>
@@ -312,10 +316,10 @@ function SignalFull({ id, back, onOpen, onGo }: { id: string; back?: ReactNode; 
   const fileIn = async () => { const themeId = await ask({ title: "File signal", choices: world.themes.map(t => ({ id: t.id, label: t.name, kind: "theme" })) }); if (themeId) act("fileSignal", { signalId: id, themeId }); };
   const unfile = async () => { const themeId = await ask({ title: "Unfile signal", choices: s.themes.map(t => ({ id: t, label: world.themes.find(x => x.id === t)?.name ?? "", kind: "theme" })) }); if (themeId) act("unfileSignal", { signalId: id, themeId }); };
   return <div className="pn-doc ab-full">
-    <div className="ab-top">{back}<span className="ab-tools">
+    <div className="ab-top">{back}{!PUBLIC && <span className="ab-tools">
       <IconButton icon="merge" label="Merge signal" onClick={() => void mergeSignal(id)} />
       <IconButton icon="trash" label="Discard signal" onClick={() => act("discardSignal", { id })} />
-    </span></div>
+    </span>}</div>
     <FullHead kind="signal" title={<Editable as="h1" className="pn-title" value={edit.gist} onChange={gist => set({ gist })} singleLine aria-label="Signal gist" />}
       keyLine={<><span>{s.source}</span><span className="ap-num">{s.day}</span></>} />
     <Editable className="pn-body" value={edit.note} onChange={note => set({ note })} placeholder="Add a note" aria-label="Note" />
@@ -323,10 +327,10 @@ function SignalFull({ id, back, onOpen, onGo }: { id: string; back?: ReactNode; 
     {(["supports", "undermines"] as const).map(st => <Section key={st} label={st === "supports" ? "Supports" : "Undermines"} n={stance(st).length}>
       <div className="ab-rows">{stance(st).map(e => <span key={e.theory} className="tf-rel-host" data-suggested={e.suggested ? "" : undefined}>
         <RelRow kind="theory" id={e.theory} draft={theory(e.theory).draft} name={<Claim id={e.theory} />} rk={<TheoryConf id={e.theory} />} onClick={() => onOpen("theory", e.theory)} />
-        <span className="tf-rm"><IconButton icon="minus" label="Remove evidence" onClick={() => act("unlinkEvidence", { signalId: id, theoryId: e.theory })} /></span>
+        {!PUBLIC && <span className="tf-rm"><IconButton icon="minus" label="Remove evidence" onClick={() => act("unlinkEvidence", { signalId: id, theoryId: e.theory })} /></span>}
       </span>)}</div>
     </Section>)}
-    <Section label="Themes" n={s.themes.length} add={<span className="tf-adds"><IconButton icon="minus" label="Unfile from a theme" onClick={() => void unfile()} /><IconButton icon="plus" label="File in a theme" onClick={() => void fileIn()} /></span>}>
+    <Section label="Themes" n={s.themes.length} add={PUBLIC ? undefined : <span className="tf-adds"><IconButton icon="minus" label="Unfile from a theme" onClick={() => void unfile()} /><IconButton icon="plus" label="File in a theme" onClick={() => void fileIn()} /></span>}>
       <div className="pn-chips">{s.themes.map(t => <button key={t} type="button" className="pn-chip" data-peek={`theme:${t}`} onClick={() => onOpen("theme", t)}><Tile kind="theme" size="chip" /><span className="pn-chip-name"><ThemeName id={t} /></span></button>)}</div>
     </Section>
     {sources.length > 0 && <Section label="Sources"><div className="pn-chips">{sources.map((x, i) => <a key={x.id ?? i} className="pn-chip" href={x.url} target="_blank" rel="noreferrer"><Icon name="link" size={14} />{x.title ?? x.url}</a>)}</div></Section>}
