@@ -62,9 +62,16 @@ export function installAuth(app: Hono, auth: AuthConfig, options: AuthOptions = 
   app.use('*', async (c, next) => {
     const path = c.req.path;
     if (path === '/healthz' || path === '/login' || path === '/api/session' || path === '/api/session/logout') return next();
-    if (hasSession(getCookie(c, SESSION_COOKIE))) return next();
     const header = c.req.header('authorization') || '';
     const bearer = /^Bearer (.+)$/i.exec(header);
+    // /mcp is reachable only with the MCP token, and that token opens nothing else; a browser session does not reach it.
+    if (path === '/mcp') {
+      if (bearer && safeEqual(bearer[1], auth.mcpToken)) return next();
+      if (bearer && safeEqual(bearer[1], auth.captureToken)) return c.json({ error: 'The capture token does not allow MCP' }, 403);
+      return c.json({ error: 'MCP token required' }, 401);
+    }
+    if (hasSession(getCookie(c, SESSION_COOKIE))) return next();
+    if (bearer && safeEqual(bearer[1], auth.mcpToken)) return c.json({ error: 'The MCP token only allows /mcp' }, 403);
     if (bearer && safeEqual(bearer[1], auth.captureToken)) {
       if (c.req.method === 'POST' && (path === '/api/dumps' || path === '/api/media')) return next();
       return c.json({ error: 'The capture token only allows capturing dumps and media' }, 403);

@@ -1,10 +1,14 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import type { AddressInfo } from 'node:net';
+import { serve } from '@hono/node-server';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { createDatabase, migrate, type Database } from '../db/index.js';
 import { createTools } from '../tools/index.js';
 import { createApp } from './app.js';
 import { signSession, verifySession, SESSION_COOKIE } from './auth.js';
 
-const auth = { sessionSecret: 's'.repeat(40), loginToken: 'l'.repeat(40), captureToken: 'c'.repeat(40), insecureCookies: false };
+const auth = { sessionSecret: 's'.repeat(40), loginToken: 'l'.repeat(40), captureToken: 'c'.repeat(40), mcpToken: 'm'.repeat(40), insecureCookies: false };
 const host = 'aber.tail1234.ts.net';
 const url = (path: string) => `https://${host}${path}`;
 let db: Database;
@@ -121,6 +125,52 @@ it('leaves local mode without secrets unchanged: no auth and no session routes',
   const local = createApp(db, createTools(db), { auth: null });
   expect((await local.request('http://localhost/api/world', { headers: { Host: 'localhost' } })).status).toBe(200);
   expect((await local.request('http://localhost/api/session', { method: 'POST', headers: { Host: 'localhost' }, body: '{}' })).status).toBe(404);
+});
+
+const mcpBody = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+const mcpHeaders = { Accept: 'application/json, text/event-stream' };
+
+it('answers /mcp 401 without a token or with one that is not the MCP token', async () => {
+  for (const headers of [{} as Record<string, string>, { Authorization: 'Bearer wrong' }, { Authorization: `Bearer ${auth.loginToken}` }, { Authorization: `Bearer ${auth.sessionSecret}` }, { Cookie: await cookie() }]) {
+    const response = await post('/mcp', { ...mcpHeaders, ...headers }, mcpBody);
+    expect(response.status, JSON.stringify(headers).slice(0, 30)).toBe(401);
+  }
+  expect((await get('/mcp')).status).toBe(401);
+});
+
+it('answers /mcp 403 for the capture token, and 403 elsewhere for the MCP token', async () => {
+  expect((await post('/mcp', { ...mcpHeaders, Authorization: `Bearer ${auth.captureToken}` }, mcpBody)).status).toBe(403);
+  const bearer = { Authorization: `Bearer ${auth.mcpToken}` };
+  for (const [method, path] of [['GET', '/api/world'], ['POST', '/api/dumps'], ['POST', '/api/media'], ['POST', '/api/tools/x'], ['GET', '/media/x'], ['GET', '/'], ['GET', '/mcp/other']]) {
+    const response = await app.request(url(path), { method, headers: { Host: host, ...bearer, 'Content-Type': 'application/json' }, body: method === 'POST' ? '{}' : undefined });
+    expect(response.status, `${method} ${path}`).toBe(403);
+  }
+});
+
+it('serves /mcp to the MCP token and still enforces the host and Origin guards', async () => {
+  const bearer = { ...mcpHeaders, Authorization: `Bearer ${auth.mcpToken}` };
+  const response = await post('/mcp', bearer, { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 't', version: '0' } } });
+  expect(response.status).toBe(200);
+  expect((await app.request('https://evil.com/mcp', { method: 'POST', headers: { Host: 'evil.com', ...bearer }, body: JSON.stringify(mcpBody) })).status).toBe(403);
+});
+
+it('lets a real MCP client use /mcp with the right token only', async () => {
+  const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
+  await new Promise<void>(done => server.once('listening', () => done()));
+  const target = new URL(`http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`);
+  const connect = async (token?: string) => {
+    const client = new Client({ name: 'aber-auth-test', version: '0.0.0' });
+    await client.connect(new StreamableHTTPClientTransport(target, token ? { requestInit: { headers: { Authorization: `Bearer ${token}` } } } : undefined));
+    return client;
+  };
+  try {
+    const client = await connect(auth.mcpToken);
+    expect((await client.listTools()).tools.map(t => t.name)).toContain('aber_search');
+    expect((await client.callTool({ name: 'aber_list_themes', arguments: {} })).isError).toBeFalsy();
+    await client.close();
+    await expect(connect()).rejects.toThrow();
+    await expect(connect(auth.captureToken)).rejects.toThrow();
+  } finally { server.close(); }
 });
 
 it('allows a plain-HTTP cookie only when the local-only flag is set', async () => {

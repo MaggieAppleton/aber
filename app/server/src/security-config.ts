@@ -1,4 +1,4 @@
-export type AuthConfig = { sessionSecret: string; loginToken: string; captureToken: string; insecureCookies: boolean };
+export type AuthConfig = { sessionSecret: string; loginToken: string; captureToken: string; mcpToken: string; insecureCookies: boolean };
 export type SecurityConfig = { host: string; allowedHosts: string[]; auth: AuthConfig | null };
 
 const MIN_SECRET_LENGTH = 32;
@@ -21,7 +21,7 @@ function parseAllowedHosts(raw: string | undefined): string[] {
 export function resolveSecurityConfig(env: Record<string, string | undefined>): SecurityConfig {
   const host = (env.HOST || '').trim() || '127.0.0.1';
   const allowedHosts = parseAllowedHosts(env.ABER_ALLOWED_HOSTS);
-  const names = ['ABER_SESSION_SECRET', 'ABER_LOGIN_TOKEN', 'ABER_CAPTURE_TOKEN'] as const;
+  const names = ['ABER_SESSION_SECRET', 'ABER_LOGIN_TOKEN', 'ABER_CAPTURE_TOKEN', 'ABER_MCP_TOKEN'] as const;
   const loopback = isLoopbackHost(host);
   const anySecret = names.some(name => (env[name] || '') !== '');
   if (loopback && !anySecret) return { host, allowedHosts, auth: null };
@@ -31,6 +31,7 @@ export function resolveSecurityConfig(env: Record<string, string | undefined>): 
     if (value.length < MIN_SECRET_LENGTH) throw new Error(`${name} must be at least ${MIN_SECRET_LENGTH} characters`);
   }
   if (!loopback && allowedHosts.length === 0) throw new Error('ABER_ALLOWED_HOSTS is required when HOST is not a loopback address');
-  const [sessionSecret, loginToken, captureToken] = names.map(name => env[name]!);
-  return { host, allowedHosts, auth: { sessionSecret, loginToken, captureToken, insecureCookies: loopback && env.ABER_INSECURE_COOKIES === '1' } };
+  const [sessionSecret, loginToken, captureToken, mcpToken] = names.map(name => env[name]!);
+  if (new Set([sessionSecret, loginToken, captureToken, mcpToken]).size !== names.length) throw new Error('ABER_SESSION_SECRET, ABER_LOGIN_TOKEN, ABER_CAPTURE_TOKEN and ABER_MCP_TOKEN must all be different');
+  return { host, allowedHosts, auth: { sessionSecret, loginToken, captureToken, mcpToken, insecureCookies: loopback && env.ABER_INSECURE_COOKIES === '1' } };
 }

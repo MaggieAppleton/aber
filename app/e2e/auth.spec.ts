@@ -50,3 +50,12 @@ test('a wrong login link shows a failure and sets no session', async ({ page }) 
   expect(page.url()).not.toContain('not-the-token');
   expect((await page.context().cookies()).some(cookie => cookie.name === 'aber_session')).toBe(false);
 });
+
+test('/mcp needs its own token on the deployed-mode server', async ({ request }) => {
+  const body = { jsonrpc: '2.0', id: 1, method: 'tools/list' };
+  const headers = { Accept: 'application/json, text/event-stream' };
+  expect((await request.post('/mcp', { headers, data: body })).status()).toBe(401);
+  expect((await request.post('/mcp', { headers: { ...headers, Authorization: `Bearer ${authTokens.capture}` }, data: body })).status()).toBe(403);
+  expect((await request.post('/mcp', { headers: { ...headers, Authorization: `Bearer ${authTokens.mcp}` }, data: body })).status()).toBe(200);
+  expect((await request.get('/api/world', { headers: { Authorization: `Bearer ${authTokens.mcp}` } })).status()).toBe(403);
+});
