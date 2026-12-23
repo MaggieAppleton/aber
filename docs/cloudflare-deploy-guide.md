@@ -156,7 +156,11 @@ These cannot be proven on a laptop. They are the checks that matter before real 
 npx wrangler secret delete AGENT_MODE -c worker/wrangler.jsonc
 ```
 
+Then deploy again. The running Durable Object keeps the old secrets and code for a few minutes after a deploy (we saw up to about 4), so processing can still say "fake" and new admin routes can return 500 "RPC receiver does not implement the method" until it restarts. Wait it out before judging a result.
+
 (Test copy only, made-up data. Costs are small and logged in the app.)
+
+Trial notes from the first real run: the database export is large (mostly `agent_runs.trace_json`), so `aber-move export` pages it table by table (`/api/admin/export?index=1`, then `?table=NAME&after=N`); the one-shot export fails at 32 MiB. Import still sends everything in one call, so a database over about 30 MiB cannot be imported in one go yet.
 
 1. **A full 15-minute voice note.** Your notes run 1 to 15 minutes, but nothing longer than about 5 minutes has ever been transcribed in the trials. Record a made-up 15-minute note (read an article aloud). Send it through the Shortcut or the app. Expected: a transcript with the beginning, middle and end all there, in order, with no missing stretch around the seams (the Worker cuts long audio at quiet points). The cost at the trial rate is about 7 cents. Also check how long it took and that the dump status ends as done and not failed. Try a 5-minute and a 1-minute note too.
 2. **A big file.** Upload a 60 to 90 MB video or audio file. Cloudflare refuses anything over 100 MB in one request; Aber uses a staged upload for large files, which should show as normal.
