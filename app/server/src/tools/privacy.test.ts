@@ -7,6 +7,7 @@ import { buildPublicWorld } from '../export/public-snapshot.js';
 import { getWorld, listDumps } from './queries.js';
 import { listPrivacyReviews, keepOriginal, readOriginal, cleanExistingText } from './privacy.js';
 import { assessText, privacyAnswer, withPrivacyScripts, PRIVACY_THRESHOLDS } from '../agents/jobs/privacy.js';
+import { ensureClean } from '../agents/jobs/privacy-gate.js';
 import type { Job } from '../jobs/queue.js';
 
 const person = { kind: 'person' as const, id: 'maggie' };
@@ -49,6 +50,17 @@ describe('capture', () => {
   });
   it('lets dumps with no text through', () => {
     expect(dumpRow(capture('', { urls: ['https://example.com/a'] }).id).privacy_state).toBe('clean');
+  });
+});
+
+describe('two callers at once', () => {
+  it('share one check, so the second never finds the original already dropped', async () => {
+    const dump = capture(`${NAME} keeps missing deadlines and it is annoying.`, { media: [{ path: 'v.m4a', mime: 'audio/mp4', bytes: 1, sha256: 'x' }] });
+    const mediaId = (db.prepare('SELECT media_id FROM dump_attachments WHERE dump_id=?').get(dump.id) as { media_id: string }).media_id;
+    saveTranscript(db, { dumpId: dump.id, mediaId, text: `${NAME} said the plan was hopeless.`, provider: 'fake', model: 'm' });
+    const results = await withPrivacyScripts(scripts, async () => { const first = ensureClean(db, dump.id); await Promise.resolve(); return Promise.all([first, ensureClean(db, dump.id)]); });
+    expect(results).toEqual(['clear', 'clear']);
+    expect(dumpRow(dump.id).privacy_state).toBe('cleaned');
   });
 });
 

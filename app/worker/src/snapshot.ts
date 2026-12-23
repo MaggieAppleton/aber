@@ -39,6 +39,26 @@ export function exportTables(db: DoDatabase): Tables {
   return out;
 }
 
+/** Table names in load order, for paged export. */
+export const exportIndex = (db: DoDatabase): string[] => tableOrder(db);
+
+/**
+ * One page of a table, for exports too big to cross the Durable Object boundary in one piece (the limit is 32 MiB).
+ * `after` is the last rowid already received; `next` is the rowid to continue from, or null at the end.
+ */
+export function exportPage(db: DoDatabase, name: string, after: number, maxBytes = 8 * 1024 * 1024): { rows: Row[]; next: number | null } {
+  if (!listTables(db).includes(name)) throw new Error(`Unknown table "${name}"`);
+  const rows: Row[] = []; let bytes = 0, last = after;
+  const found = db.prepare(`SELECT rowid AS "__rowid", * FROM "${name}" WHERE rowid > ? ORDER BY rowid LIMIT 500`).all(after) as Row[];
+  for (const { __rowid, ...row } of found) {
+    const encoded = Object.fromEntries(Object.entries(row).map(([key, value]) => [key, encode(value)]));
+    const size = JSON.stringify(encoded).length;
+    if (rows.length && bytes + size > maxBytes) return { rows, next: last };
+    rows.push(encoded); bytes += size; last = Number(__rowid);
+  }
+  return { rows, next: found.length === 500 ? last : null };
+}
+
 export function counts(db: DoDatabase): Record<string, number> {
   return Object.fromEntries(tableOrder(db).map(name => [name, (db.prepare(`SELECT COUNT(*) n FROM "${name}"`).get() as { n: number }).n]));
 }
@@ -81,6 +101,8 @@ export function importTables(db: DoDatabase, data: Tables, options: { replace?: 
       }
       result.counts[name] = rows.length;
     }
+    // Runs that belonged to a skipped (queued or running) job keep their cost record but lose the link, which would otherwise break.
+    db.exec('UPDATE agent_runs SET job_id=NULL WHERE job_id IS NOT NULL AND job_id NOT IN (SELECT id FROM jobs)');
     for (const trigger of triggers) db.exec(trigger.sql);
     const broken = db.pragma('foreign_key_check') as unknown[];
     if (broken.length) throw new Error(`The data breaks ${broken.length} foreign key link(s); nothing was changed`);

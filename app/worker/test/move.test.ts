@@ -60,6 +60,8 @@ describe('moving data in', () => {
     const exported = (await json('/api/admin/export')).body;
     exported.tables.jobs.push({ id: 'job-live', kind: 'process_dump', payload_json: '{}', status: 'queued', attempts: 0, run_after: '2026-01-01T00:00:00.000Z', created_at: '2026-01-01T00:00:00.000Z', owner_id: 'maggie', created_by: 'person:maggie', updated_at: '2026-01-01T00:00:00.000Z', updated_by: 'person:maggie' });
     exported.tables.jobs = exported.tables.jobs.filter((j: any) => j.status !== 'queued' || j.id === 'job-live');
+    // A run recorded against the skipped job (a retry in flight when a backup was taken) must not break the load.
+    exported.tables.agent_runs.push({ id: 'run-of-live-job', job_id: 'job-live', job: 'process_dump', attempt: 1, provider: 'openai', model: 'm', prompt_version: 'v', status: 'failed', started_at: '2026-01-01T00:00:00.000Z', owner_id: 'maggie' });
     // Change the live state so the import has to put it back.
     await tool('writeTheme', { name: 'Added after the snapshot' });
     const result = await json('/api/admin/import?replace=1', { method: 'POST', body: JSON.stringify({ tables: exported.tables }) });
@@ -69,7 +71,24 @@ describe('moving data in', () => {
     expect(after.counts.themes).toBe(before.counts.themes);
     expect(after.hashes.dumps).toBe(before.hashes.dumps);
     expect(after.hashes.themes).toBe(before.hashes.themes);
-    expect((await json('/api/admin/export')).body.tables.jobs.some((j: any) => j.id === 'job-live')).toBe(false);
+    const exportedAfter = (await json('/api/admin/export')).body;
+    expect(exportedAfter.tables.jobs.some((j: any) => j.id === 'job-live')).toBe(false);
+    expect(exportedAfter.tables.agent_runs.find((r: any) => r.id === 'run-of-live-job').job_id).toBeNull();
+  });
+  it('exports a table in pages that add up to the whole export', async () => {
+    await seed('p');
+    const whole = (await json('/api/admin/export')).body;
+    const index = (await json('/api/admin/export?index=1')).body;
+    expect(index.tables).toEqual(Object.keys(whole.tables));
+    const rows: any[] = [];
+    // max=1 forces one row per page, so the cursor has to continue exactly where the last page stopped.
+    for (let after: number | null = 0; after !== null;) {
+      const page: any = (await json(`/api/admin/export?table=themes&max=1&after=${after}`)).body;
+      rows.push(...page.rows); after = page.next;
+    }
+    expect(rows).toEqual(whole.tables.themes);
+    expect((await admin('/api/admin/export?table=nope')).status).toBe(404);
+    expect((await admin('/api/admin/export?table=events&after=-1')).status).toBe(400);
   });
   it('refuses to overwrite without replace, and changes nothing when the data is wrong', async () => {
     await seed('b');

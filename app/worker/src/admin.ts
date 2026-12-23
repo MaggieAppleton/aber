@@ -22,7 +22,18 @@ export function installAdmin(app: Hono, env: Env, stub: () => DurableObjectStub<
     return next();
   });
   app.get('/api/admin/manifest', async c => c.json(await stub().adminManifest()));
-  app.get('/api/admin/export', async c => c.json(await stub().adminExport()));
+  // Without a query the whole database comes back at once, which only fits while it is small. ?index=1 lists the tables and
+  // ?table=<name>&after=<rowid> pages through one, each answer well under the Durable Object's 32 MiB limit.
+  app.get('/api/admin/export', async c => {
+    if (c.req.query('index')) return c.json(await stub().adminExportIndex());
+    const table = c.req.query('table');
+    if (table) {
+      const after = Number(c.req.query('after') || 0);
+      if (!Number.isSafeInteger(after) || after < 0) return c.json({ error: 'after must be a row number' }, 400);
+      try { return c.json(await stub().adminExportPage(table, after, Math.min(Number(c.req.query('max')) || 8 * 1024 * 1024, 8 * 1024 * 1024))); } catch { return c.json({ error: 'Unknown table' }, 404); }
+    }
+    return c.json(await stub().adminExport());
+  });
   app.post('/api/admin/import', async c => {
     let body: { tables?: Record<string, Record<string, unknown>[]> };
     try { body = await c.req.json(); } catch { return c.json({ error: 'Invalid JSON' }, 400); }

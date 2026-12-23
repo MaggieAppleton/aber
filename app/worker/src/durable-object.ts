@@ -14,7 +14,7 @@ import { recoverStaleJobs } from '../../server/src/jobs/runner.js';
 import { nextWake, runQueue, RECOVERY_CHECK_MS } from './scheduler.js';
 import type { Env } from './env.js';
 import { bindMedia } from './media/bucket.js';
-import { counts, exportTables, importTables, tableHashes, type Tables, type ImportResult } from './snapshot.js';
+import { counts, exportIndex, exportPage, exportTables, importTables, tableHashes, type Tables, type ImportResult } from './snapshot.js';
 import { createBackup, listBackups, mediaEntries, restoreBackup, type Buckets, type Manifest, type MediaEntry, type RestoreResult } from './backup.js';
 import { hashObject } from './media/upload.js';
 import { assertPublishable, buildPublicWorld } from '../../server/src/export/public-world.js';
@@ -120,6 +120,8 @@ export class AberDO extends DurableObject<Env> {
   }
 
   /** Every table as JSON, for taking the data back out (see scripts/aber-move.mjs export). */
+  adminExportIndex(): { tables: string[]; media: MediaEntry[] } { return { tables: exportIndex(this.db), media: mediaEntries(this.db) }; }
+  adminExportPage(name: string, after: number, maxBytes: number) { return exportPage(this.db, name, after, maxBytes); }
   adminExport(): { tables: Tables; media: MediaEntry[] } { return { tables: exportTables(this.db), media: mediaEntries(this.db) }; }
 
   backupNow(label = 'manual'): Promise<Manifest> { return createBackup(this.db, this.buckets(), { label }); }

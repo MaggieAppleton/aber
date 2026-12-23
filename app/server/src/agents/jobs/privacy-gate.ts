@@ -8,7 +8,21 @@ import { assessText } from './privacy.js';
  * Checks every part of a dump that is still waiting on the privacy check (text, transcripts, images) and records the result.
  * Returns 'held' while anything needs the owner or a retry, so the caller must not process the dump.
  */
-export async function ensureClean(db: AgentDatabase, dumpId: string, ctx: RunContext = {}): Promise<'clear' | 'held'> {
+export function ensureClean(db: AgentDatabase, dumpId: string, ctx: RunContext = {}): Promise<'clear' | 'held'> {
+  // The processing job and a chat turn can ask for the same dump at once; the second must wait for the first,
+  // not find the original already dropped.
+  let running = inFlight.get(db);
+  if (!running) inFlight.set(db, running = new Map());
+  const existing = running.get(dumpId);
+  if (existing) return existing;
+  const promise = checkParts(db, dumpId, ctx).finally(() => running.delete(dumpId));
+  running.set(dumpId, promise);
+  return promise;
+}
+
+const inFlight = new WeakMap<AgentDatabase, Map<string, Promise<'clear' | 'held'>>>();
+
+async function checkParts(db: AgentDatabase, dumpId: string, ctx: RunContext): Promise<'clear' | 'held'> {
   const own = { ...ctx, jobId: undefined, dumpId };
   for (const part of waitingParts(db, dumpId, ['pending'])) {
     const original = readOriginal(db, part);

@@ -70,7 +70,8 @@ function readSource(dataDir) {
 
 const hashRows = rows => sha256(JSON.stringify(rows.map(row => Object.values(row))));
 const expected = tables => Object.fromEntries(Object.entries(tables).map(([name, rows]) => {
-  const kept = name === 'jobs' ? rows.filter(row => !LIVE_JOB(row)) : rows;
+  const live = new Set((tables.jobs || []).filter(LIVE_JOB).map(row => row.id));
+  const kept = name === 'jobs' ? rows.filter(row => !LIVE_JOB(row)) : name === 'agent_runs' ? rows.map(row => live.has(row.job_id) ? { ...row, job_id: null } : row) : rows;
   return [name, { count: kept.length, hash: hashRows(kept) }];
 }));
 
@@ -136,7 +137,16 @@ async function doVerify(dataDir) {
 
 async function doExport(outDir) {
   if (existsSync(join(outDir, 'aber.db'))) die(`${outDir} already has an aber.db; choose an empty folder.`);
-  const { tables, media } = await api('/api/admin/export');
+  // Table by table in pages: one request for everything can exceed the Worker's 32 MiB limit on a real database.
+  const { tables: names, media } = await api('/api/admin/export?index=1');
+  const tables = {};
+  for (const name of names) {
+    tables[name] = [];
+    for (let after = 0; after !== null;) {
+      const page = await api(`/api/admin/export?table=${encodeURIComponent(name)}&after=${after}`);
+      tables[name].push(...page.rows); after = page.next;
+    }
+  }
   mkdirSync(join(outDir, 'media'), { recursive: true, mode: 0o700 });
   const migrations = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'server', 'src', 'db', 'migrations');
   const db = new Database(join(outDir, 'aber.db'));
