@@ -7,6 +7,7 @@ import { resolveConfig, type Env, type WorkerConfig } from './env.js';
 export { AberDO } from './durable-object.js';
 export type { Env } from './env.js';
 
+const PUBLISH_CRON = '47 3 * * *';
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 // Everything the Durable Object serves. Anything else is the static web app.
 const isDynamic = (path: string) => path === '/mcp' || path === '/healthz' || path.startsWith('/api/') || path.startsWith('/media/');
@@ -35,10 +36,17 @@ export default {
   fetch(request: Request, env: Env) {
     return createFront(env).fetch(request);
   },
-  // The daily backup (see triggers.crons in wrangler.jsonc). Without the BACKUPS bucket it says so in the logs and does nothing.
-  async scheduled(_event: ScheduledController, env: Env) {
+  // 03:17 UTC: the daily backup. 03:47 UTC: the public copy (see triggers.crons in wrangler.jsonc). They are separate runs so one failing never stops the other.
+  async scheduled(event: ScheduledController, env: Env) {
+    const aber = env.ABER.get(env.ABER.idFromName('maggie'));
+    if (event.cron === PUBLISH_CRON) {
+      const result = await aber.publishNightly();
+      if (result.ok) console.log(`Aber public copy: ${result.themes} themes, ${result.theories} theories, ${result.signals} signals, ${result.prototypes} prototypes`);
+      else if (!result.skipped) console.error(`Aber public copy NOT updated (the last good copy stays up): ${result.reason}`);
+      return;
+    }
     if (!env.BACKUPS) { console.error('Aber backup skipped: no BACKUPS bucket is set up'); return; }
-    const manifest = await env.ABER.get(env.ABER.idFromName('maggie')).backupNow('scheduled');
+    const manifest = await aber.backupNow('scheduled');
     console.log(`Aber backup ${manifest.id}: ${manifest.counts.dumps ?? 0} dumps, ${manifest.mediaFiles} media files, ${manifest.mediaPending} not yet copied`);
   },
 } satisfies ExportedHandler<Env>;

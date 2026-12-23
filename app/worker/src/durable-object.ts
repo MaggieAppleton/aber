@@ -17,11 +17,15 @@ import { bindMedia } from './media/bucket.js';
 import { counts, exportTables, importTables, tableHashes, type Tables, type ImportResult } from './snapshot.js';
 import { createBackup, listBackups, mediaEntries, restoreBackup, type Buckets, type Manifest, type MediaEntry, type RestoreResult } from './backup.js';
 import { hashObject } from './media/upload.js';
+import { assertPublishable, buildPublicWorld } from '../../server/src/export/public-world.js';
 
 const FAILURES_KEY = 'auth_failures';
 
 // Test seam: lets a test make real jobs fail, and move the clock, when it runs the real alarm.
-export type TestHooks = { beforeJob?: (job: Job) => void | Promise<void>; now?: () => Date };
+export type TestHooks = { beforeJob?: (job: Job) => void | Promise<void>; now?: () => Date; beforePublish?: () => void };
+export type PublishResult = { ok: true; at: string; themes: number; theories: number; signals: number; prototypes: number } | { ok: false; reason: string; skipped?: boolean };
+const PUBLIC_KEY = 'world.json';
+const PUBLISHING_KEY = 'publishing';
 
 /** One Durable Object holds the whole database. It is the only writer, so tool calls, SSE and the job queue share one process. */
 export class AberDO extends DurableObject<Env> {
@@ -121,6 +125,47 @@ export class AberDO extends DurableObject<Env> {
   backupNow(label = 'manual'): Promise<Manifest> { return createBackup(this.db, this.buckets(), { label }); }
   async backupList(): Promise<Manifest[]> { return listBackups(this.buckets().backups); }
   restore(id: string): Promise<RestoreResult> { return restoreBackup(this.db, this.buckets(), id); }
+
+  // The public copy. Publishing is off until Maggie switches it on (the move step), then it runs every night. A refused or
+  // failed export never touches the copy that is already there.
+  async publishNow(): Promise<PublishResult> {
+    const bucket = this.env.PUBLIC_SITE;
+    if (!bucket) return { ok: false, reason: 'No PUBLIC_SITE bucket is set up' };
+    try {
+      this.testHooks.beforePublish?.();
+      const db = asNodeDb(this.db);
+      const world = buildPublicWorld(db);
+      const json = assertPublishable(db, world);
+      const at = new Date().toISOString();
+      const counts = { themes: world.themes.length, theories: world.theories.length, signals: world.signals.length, prototypes: world.prototypes.length };
+      await bucket.put(PUBLIC_KEY, json, { httpMetadata: { contentType: 'application/json' }, customMetadata: { at, ...Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, String(v)])) } });
+      return { ok: true, at, ...counts };
+    } catch (error) {
+      return { ok: false, reason: error instanceof Error ? error.message : 'Publish failed' };
+    }
+  }
+  /** What the nightly cron calls. */
+  async publishNightly(): Promise<PublishResult> {
+    if (!this.ctx.storage.kv.get<boolean>(PUBLISHING_KEY)) return { ok: false, skipped: true, reason: 'Publishing is switched off' };
+    return this.publishNow();
+  }
+  /** On: publish now and then every night (stays off if the first publish fails). Off: take the copy down and stop. */
+  async publishSwitch(on: boolean): Promise<PublishResult | { ok: true }> {
+    if (on) {
+      const result = await this.publishNow();
+      if (result.ok) this.ctx.storage.kv.put(PUBLISHING_KEY, true);
+      return result;
+    }
+    this.ctx.storage.kv.put(PUBLISHING_KEY, false);
+    await this.env.PUBLIC_SITE?.delete(PUBLIC_KEY);
+    return { ok: true };
+  }
+  async publishStatus(): Promise<{ enabled: boolean; published: boolean; at?: string; counts?: Record<string, string> }> {
+    const enabled = !!this.ctx.storage.kv.get<boolean>(PUBLISHING_KEY);
+    const head = await this.env.PUBLIC_SITE?.head(PUBLIC_KEY);
+    const { at, ...counts } = head?.customMetadata ?? {};
+    return { enabled, published: !!head, ...(head ? { at, counts } : {}) };
+  }
 
   // Failed-login counter for the front Worker's rate limit. Kept here so it is shared by every isolate and survives restarts.
   private recentFailures(now: number): number[] {

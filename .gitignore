@@ -44,3 +44,5 @@ app/worker/.wrangler/
 app/worker/.dev.vars
 app/worker/dist/
 app/worker/worker/
+
+app/dist-public/

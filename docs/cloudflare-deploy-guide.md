@@ -21,6 +21,8 @@ Before the real day, read "What can go wrong" at the end once.
 9. Point your Shortcut and agents at the new address. **You** (Shortcut), **Agent** (agents)
 10. Switch the old app off. **You**
 
+Separately, the **public read-only copy** (themes, theories and their evidence) has its own Worker and its own section near the end. Real data is published only as part of step 8, never before.
+
 Nothing in steps 1 to 7 touches your real notes. The old app keeps working the whole time.
 
 ## 1. Subscribe to Workers Paid (You)
@@ -215,6 +217,14 @@ Do this only after steps 5 to 7 went well. The old app can keep running while yo
    ```
 
 8. Take a first real backup now (see below).
+9. **Publish the public copy for the first time** (see "The public copy" below). This is the only moment real data first goes anywhere public, and it happens only here, after you have looked at the moved data in the private app (step 6 above) and decided what is marked as themes and theories:
+
+   ```
+   npm run public -- publish --url https://aber.YOURNAME.workers.dev --public https://aber-public.YOURNAME.workers.dev
+   ```
+
+   Open the public address, look through it as a stranger would, and if anything should not be there, run `npm run public -- takedown ...` and fix it in the private app. Until this step nothing publishes: the nightly job skips itself while publishing is off.
+10. **Add the public link to the project's README on Reforge**, so people can find it (the address printed by the deploy, `https://aber-public.YOURNAME.workers.dev`, or your own domain if you add one later). An agent cannot guess this link: it is only known after the deploy.
 
 ## 9. Point your agents and Shortcut at it
 
@@ -229,6 +239,31 @@ ABER_MCP_TOKEN='<MCP token>' node worker/scripts/mcp-check.mjs https://aber.YOUR
 ## 10. Stop the local app (You, last)
 
 Only after steps 8 and 9, a day of normal use, and a good backup. Stop the Node app the way you normally do. Leave `~/aber-data` where it is for a few weeks as one more backup, and then keep one final export (below).
+
+## The public copy
+
+A second, separate Worker, `aber-public`, shows a read-only copy: **themes and theories you hold, the signals that support or undermine them, and your prototypes**, in the app's own look with every editing control removed. It needs no login.
+
+How it works, and why it cannot reach the private app:
+
+- Every night at **03:47 UTC** the private Worker builds the public copy from its own database with the same allowlist the local export uses (`server/src/export/public-world.ts`, one source of truth: each field is named, nothing is spread from a row). It uses cleaned text only: never `private_originals`, dumps, transcripts, notes, drafts, retired or binned items, suggestions, media or images.
+- It checks the result before writing: something must be there, and no private original, held text, dump id or media path may appear in it. A failed, empty or refused export **keeps the last good copy** and logs why.
+- It writes one file, `world.json`, into a separate bucket, `aber-public`. The public Worker's only binding is that bucket (plus its own page files). It has no Durable Object, no media or backup bucket, no secrets and no way to write; the private app's routes (`/api/*`, `/media/*`, `/mcp`, `/login`) answer 404 there.
+- **Nothing is published until you switch it on** (step 8.9). Then it refreshes every night.
+
+Publish now, take it down, or look:
+
+```
+npm run public -- publish  --url https://aber.YOURNAME.workers.dev --public https://aber-public.YOURNAME.workers.dev
+npm run public -- takedown --url https://aber.YOURNAME.workers.dev --public https://aber-public.YOURNAME.workers.dev
+npm run public -- status   --url https://aber.YOURNAME.workers.dev
+```
+
+The command makes a one-off admin token, uses it, and deletes it, so you do not manage a secret. `takedown` deletes the published file and stops the nightly publish; a Cloudflare edge location may keep showing the old file for up to 5 minutes. Your notes are never touched.
+
+First setup (Agent, once): `npx wrangler r2 bucket create aber-public`, `npm run worker:deploy` (adds the bucket and the 03:47 schedule to the private Worker), then `npm run public:deploy`. It prints the public address.
+
+**Cost safety.** The public side cannot run up the bill that pauses the private app. Page files are static assets, which Cloudflare serves free and without running any code, however many visitors come. Only `/world.json` runs the Worker, and it is answered from the edge cache for 5 minutes, so the bucket is read about once per edge location per 5 minutes, not once per visitor. The Worker has no database, no model, no queue and no write, so a visit can only cost a Worker request (free up to 10 million a month on Workers Paid, then $0.30 per million) and a rare bucket read. It cannot start a job or spend AI money. This is bounded by design, not by a hard cap: Cloudflare has no per-Worker spend cap on this plan, so watch Workers requests in the dashboard, and `npm run public -- takedown` stops serving at once.
 
 ## Backups and restore
 

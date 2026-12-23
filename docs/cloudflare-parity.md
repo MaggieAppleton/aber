@@ -53,3 +53,5 @@ Node pins each connection to the address it checked. The Worker runtime ignores 
 ## Only provable on a real Cloudflare account
 
 The 100 MB request cap, the 128 MB memory and CPU limits on large audio and images, Cloudflare's own DNS and private-range behaviour, DNS-over-HTTPS reachability from Cloudflare, real iPhone behaviour (Safari, Shortcut, Home Screen), the scheduled backup actually firing at 03:17 UTC, and a full 15-minute voice note sent to the real transcription model. Each has a line in step 7 of `docs/cloudflare-deploy-guide.md`.
+
+The public copy (`aber-public` Worker, nightly 03:47 UTC export) is not part of the private app's parity. It is a separate Worker that only reads the published file. See "The public copy" in `docs/cloudflare-deploy-guide.md`.

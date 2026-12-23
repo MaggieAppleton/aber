@@ -46,6 +46,9 @@ export function installAdmin(app: Hono, env: Env, stub: () => DurableObjectStub<
     const object = key && env.MEDIA ? await env.MEDIA.get(key) : null;
     return object ? new Response(object.body, { headers: { 'Content-Type': object.httpMetadata?.contentType || 'application/octet-stream', 'Content-Length': String(object.size) } }) : c.json({ error: 'Not found' }, 404);
   });
+  app.get('/api/admin/publish', async c => c.json(await stub().publishStatus()));
+  app.post('/api/admin/publish', async c => { const result = await stub().publishSwitch(true); return c.json(result, result.ok ? 200 : 409); });
+  app.delete('/api/admin/publish', async c => c.json(await stub().publishSwitch(false)));
   app.get('/api/admin/backups', async c => c.json(await stub().backupList()));
   app.post('/api/admin/backups', async c => c.json(await stub().backupNow('manual'), 201));
   app.post('/api/admin/restore', async c => {

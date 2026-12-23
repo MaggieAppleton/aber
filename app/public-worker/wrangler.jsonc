@@ -1,0 +1,19 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The public, read-only Aber: a separate Worker from the private app (../worker). It can read one bucket and nothing else.
+  "name": "aber-public",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-01",
+  // Built by `npm run public:build` (the web app in public mode). Page files are static assets: the platform serves them
+  // without running the Worker and without charging for them. Only the data file and the paths the private app uses run the Worker,
+  // and the Worker answers those with the data file or 404.
+  "assets": {
+    "directory": "../dist-public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/world.json", "/api/*", "/media/*", "/mcp", "/mcp/*", "/login", "/login/*", "/healthz"],
+    "not_found_handling": "none"
+  },
+  // The only binding: the bucket the private Worker's nightly job publishes into. No Durable Object, no media or backups bucket, no secrets, no cron.
+  "r2_buckets": [{ "binding": "PUBLIC_SITE", "bucket_name": "aber-public" }],
+  "observability": { "enabled": true }
+}

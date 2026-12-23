@@ -6,6 +6,8 @@ export interface Env {
   MEDIA?: R2Bucket;
   // Second bucket for scheduled backups (see backup.ts).
   BACKUPS?: R2Bucket;
+  // The public copy: the nightly export of what Maggie has chosen to show. The separate aber-public Worker reads it; nothing else is kept here.
+  PUBLIC_SITE?: R2Bucket;
   HOST?: string;
   ABER_SESSION_SECRET?: string;
   ABER_LOGIN_TOKEN?: string;
